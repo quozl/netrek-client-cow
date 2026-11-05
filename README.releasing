@@ -30,22 +30,22 @@ sh autogen.sh && \
 make dist && \
 mv netrek-client-cow-${VERSION}.tar.gz ..
 
-cd /tmp
+cd /tmp && \
 md5sum netrek-client-cow-${VERSION}.tar.gz
-ae13b4e2ff2d2657ae942de6207d52a5  netrek-client-cow-3.3.3.tar.gz
+0ba1ea6b4a2c83cf51ac8535d5b68bd3  netrek-client-cow-3.3.4.tar.gz
 
 # test build the .tar.gz
-cd /tmp
-tar xfv netrek-client-cow-${VERSION}.tar.gz
-cd netrek-client-cow-${VERSION}
-./configure
-make
+cd /tmp && \
+tar xfv netrek-client-cow-${VERSION}.tar.gz && \
+cd netrek-client-cow-${VERSION} && \
+./configure && \
+make && \
 ./netrek-client-cow
 
 # release
-cd /tmp
+cd /tmp && \
 cp netrek-client-cow-${VERSION}.tar.gz ~/public_html/external/mine/netrek/
-upw
+...
 url http://quozl.linux.org.au/netrek/
 
 # orion upload
