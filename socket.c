@@ -1225,6 +1225,18 @@ static int doRead(int asock)
 	      fprintf(stderr, "Bad short-packet size value (%d)\n", size);
 	      return 0;
 	    }
+	  /* getvpsize() derives the length from server-supplied header
+	     bytes, so a hostile server can claim a size that would not fit
+	     in buf[] from bufptr onwards; completing such a packet would
+	     read past the end of buf[].  Refuse it. */
+	  if (size > (int) (sizeof(buf) - (bufptr - buf)))
+	    {
+	      fprintf(stderr, "Oversize short packet (type %d, size %d) discarded\n",
+		      *bufptr, size);
+	      serverDead = 1;
+	      close(sock);
+	      return 0;
+	    }
 
 	  if (debug)
 	    printf("read variable packet size %d, type %d\n",
