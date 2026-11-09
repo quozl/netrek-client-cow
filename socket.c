@@ -2706,6 +2706,11 @@ void    handleShipCap(struct ship_cap_spacket *packet)
   unsigned short stype;
 
   stype = ntohs(packet->s_type);
+  if (stype >= NUM_TYPES)
+    {
+      fprintf(stderr, "handleShipCap: bad ship type %d\n", stype);
+      return;
+    }
   shipvals[stype].s_torpspeed = ntohs(packet->s_torpspeed);
   shipvals[stype].s_maxshield = ntohl(packet->s_maxshield);
   shipvals[stype].s_maxdamage = ntohl(packet->s_maxdamage);
