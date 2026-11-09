@@ -356,9 +356,7 @@ void    handleVTorp(unsigned char *sbuf)
       data = &sbuf[3];
     }
 
-#ifdef CORRUPTED_PACKETS
   /* we probably should do something clever here - jmn */
-#endif
 
   weaponUpdate = 1;
   thetorp = &torps[((unsigned char) *which * 8)];
@@ -515,11 +513,9 @@ void    handleVPlayer(unsigned char *sbuf)
 
   numofplayers = (unsigned char) sbuf[1] & 0x3f;
 
-#ifdef CORRUPTED_PACKETS
   /* should do something clever here - jmn if(pl_no < 0 || pl_no >= * *
    * MAXPLAYER){ fprintf(stderr, "handleVPlayer: bad index %d\n", pl_no); * * 
    * return; } */
-#endif
 
   if (sbuf[1] & (unsigned char) 128)
     {						 /* Short Header + Extended */
@@ -1957,13 +1953,11 @@ void handleVKills(unsigned char *sbuf)
       pkills |= (unsigned short) ((*data & 0x03) << 8);
       pnum = (unsigned char) *data++ >> 2;
 
-#ifdef CORRUPTED_PACKETS
       if (pnum < 0 || pnum >= MAXPLAYER)
 	{
 	  fprintf(stderr, "handleKills: bad index %d\n", pnum);
 	  return;
 	}
-#endif
 
       if (players[pnum].p_kills != ((float) pkills / 100.0))
 	{
@@ -2043,13 +2037,11 @@ void handle_s_Stats(struct stats_s_spacket *packet)
 {
   register struct player *pl;
 
-#ifdef CORRUPTED_PACKETS
   if (packet->pnum < 0 || packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handleStats: bad index %d\n", packet->pnum);
       return;
     }
-#endif
 
   pl = &players[(unsigned char) packet->pnum];
 

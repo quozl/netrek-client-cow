@@ -264,11 +264,7 @@
 struct packet_handler
   {
     int     size;
-#ifdef CORRUPTED_PACKETS
     void    (*handler) (void *buf, int sock);
-#else
-    void    (*handler) (void *buf);
-#endif
   };
 
 struct mesg_spacket

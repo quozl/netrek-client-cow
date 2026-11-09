@@ -144,9 +144,7 @@ extern void handleFeature(struct feature_cpacket *packet);
 void handleRank (struct rank_spacket *packet);
 void
 handleLtd (struct ltd_spacket *packet
-#ifdef CORRUPTED_PACKETS
 		       , int sock
-#endif
 	   );
 
 static void pickSocket(int old);
@@ -490,9 +488,7 @@ void print_sp_s_torp(char *sbuf, int type)
 	  data = (unsigned char *) &sbuf[3];
 	}
       fprintf(stderr, "  bitset=0x%0X, which=%d, ", bitset, which);
-#ifdef CORRUPTED_PACKETS
       /* we probably should do something clever here - jmn */
-#endif
       
       for (shift = 0, i = 0; i < 8; i++, bitset >>= 1)
 	{
@@ -1309,9 +1305,7 @@ static int doRead(int asock)
 
 	      (*(handlers[(unsigned char) *bufptr].handler)) (bufptr
 
-#ifdef CORRUPTED_PACKETS
 					      ,asock
-#endif
 
 		  );
 	    }
@@ -1373,13 +1367,11 @@ void    handleTorp(struct torp_spacket *packet)
 {
   struct torp *thetorp;
 
-#ifdef CORRUPTED_PACKETS
   if (ntohs(packet->tnum) >= MAXPLAYER * MAXTORP)
     {
       fprintf(stderr, "handleTorp: bad index %d\n", ntohs(packet->tnum));
       return;
     }
-#endif
 
   weaponUpdate = 1;
   thetorp = &torps[ntohs(packet->tnum)];
@@ -1414,13 +1406,11 @@ void    handleTorpInfo(struct torp_info_spacket *packet)
 {
   struct torp *thetorp;
 
-#ifdef CORRUPTED_PACKETS
   if (ntohs(packet->tnum) >= MAXPLAYER * MAXTORP)
     {
       fprintf(stderr, "handleTorpInfo: bad index %d\n", ntohs(packet->tnum));
       return;
     }
-#endif
 
   weaponUpdate = 1;
   thetorp = &torps[ntohs(packet->tnum)];
@@ -1527,13 +1517,11 @@ void    handleSelf(struct you_spacket *packet) /* SP_YOU */
 
   pl = &players[(unsigned char) packet->pnum];
 
-#ifdef CORRUPTED_PACKETS
   if (packet->pnum < 0 || packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handleSelf: bad index %d\n", packet->pnum);
       return;
     }
-#endif
   if (seen && packet->pnum != me->p_no) become(pl);
   seen++;
 
@@ -1596,13 +1584,11 @@ void    handlePlayer(struct player_spacket *packet)
   register struct player *pl;
   int     x, y;
 
-#ifdef CORRUPTED_PACKETS
   if (packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handlePlayer: bad index %d\n", packet->pnum);
       return;
     }
-#endif
 
 
   pl = &players[(unsigned char) packet->pnum];
@@ -1865,13 +1851,11 @@ void    handlePlanet(struct planet_spacket *packet)
   /* FAT: prevent excessive redraw */
   int     redraw = 0;
 
-#ifdef CORRUPTED_PACKETS
   if (packet->pnum >= MAXPLANETS)
     {
       fprintf(stderr, "handlePlanet: bad index %d\n", packet->pnum);
       return;
     }
-#endif
 
   plan = &planets[(unsigned char) packet->pnum];
 
@@ -1923,7 +1907,6 @@ void    handlePhaser(struct phaser_spacket *packet)
 {
   struct phaser *phas;
 
-#ifdef CORRUPTED_PACKETS
   if (packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handlePhaser: bad index %d\n", packet->pnum);
@@ -1935,7 +1918,6 @@ void    handlePhaser(struct phaser_spacket *packet)
       fprintf(stderr, "handlePhaser: bad target %d\n", ntohl(packet->target));
       return;
     }
-#endif
 
   weaponUpdate = 1;
   phas = &phasers[(unsigned char) packet->pnum];
@@ -1977,9 +1959,7 @@ void    handleMessage(struct mesg_spacket *packet)
   if (packet->m_from >= MAXPLAYER)
     packet->m_from = 255;
 
-#ifdef CORRUPTED_PACKETS
   packet->mesg[sizeof(packet->mesg) - 1] = '\0';
-#endif
 
   /* printf("flags: 0x%x\n", packet->m_flags); 
    * printf("from: %d\n", packet->m_from); 
@@ -2100,13 +2080,11 @@ void    handlePlasmaInfo(struct plasma_info_spacket *packet)
 {
   struct plasmatorp *thetorp;
 
-#ifdef CORRUPTED_PACKETS
   if (ntohs(packet->pnum) >= MAXPLAYER * MAXPLASMA)
     {
       fprintf(stderr, "handlePlasmaInfo: bad index %d\n", packet->pnum);
       return;
     }
-#endif
 
   weaponUpdate = 1;
   thetorp = &plasmatorps[ntohs(packet->pnum)];
@@ -2149,13 +2127,11 @@ void    handlePlasma(struct plasma_spacket *packet)
 {
   struct plasmatorp *thetorp;
 
-#ifdef CORRUPTED_PACKETS
   if (ntohs(packet->pnum) >= MAXPLAYER * MAXPLASMA)
     {
       fprintf(stderr, "handlePlasma: bad index %d\n", packet->pnum);
       return;
     }
-#endif
 
   weaponUpdate = 1;
   thetorp = &plasmatorps[ntohs(packet->pnum)];
@@ -2185,13 +2161,11 @@ void    handleFlags(struct flags_spacket *packet)
 
   pl = &players[(unsigned char) packet->pnum];
 
-#ifdef CORRUPTED_PACKETS
   if (packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handleFlags: bad index %d\n", packet->pnum);
       return;
     }
-#endif
 
   if (pl->p_flags != ntohl(packet->flags)
 
@@ -2222,13 +2196,11 @@ void    handleFlags(struct flags_spacket *packet)
 void    handleKills(struct kills_spacket *packet)
 {
 
-#ifdef CORRUPTED_PACKETS
   if (packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handleKills: bad index %d\n", packet->pnum);
       return;
     }
-#endif
 
   if (players[(unsigned char) packet->pnum].p_kills !=
       ntohl(packet->kills) / 100.0)
@@ -2260,13 +2232,11 @@ void    handlePStatus(struct pstatus_spacket *packet)
 {
   register struct player *j;
 
-#ifdef CORRUPTED_PACKETS
   if (packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handlePStatus: bad index %d\n", packet->pnum);
       return;
     }
-#endif
 
   j = &players[(unsigned char) packet->pnum];
 
@@ -2437,13 +2407,11 @@ void    handleHostile(struct hostile_spacket *packet)
   int p_no = packet->pnum;
   struct player *pl;
 
-#ifdef CORRUPTED_PACKETS
   if (p_no < 0 || p_no >= MAXPLAYER)
     {
       fprintf(stderr, "handleHostile: bad index %d\n", p_no);
       return;
     }
-#endif
 
   pl = &players[p_no];
   if (pl->p_swar != packet->war ||
@@ -2458,15 +2426,12 @@ void    handleHostile(struct hostile_spacket *packet)
 }
 
 void    handlePlyrLogin(struct plyr_login_spacket *packet
-#ifdef CORRUPTED_PACKETS
 			, int sock
-#endif
 			)
 {
   int p_no = packet->pnum;
   struct player *pl;
 
-#ifdef CORRUPTED_PACKETS
   if (sock == -1) return; /* playback */
   if (sock == udpSock)
     {
@@ -2481,7 +2446,6 @@ void    handlePlyrLogin(struct plyr_login_spacket *packet
   packet->name[sizeof(packet->name) - 1] = '\0';
   packet->monitor[sizeof(packet->monitor) - 1] = '\0';
   packet->login[sizeof(packet->login) - 1] = '\0';
-#endif
 
   pl = &players[p_no];
 
@@ -2536,13 +2500,11 @@ void    handleStats(struct stats_spacket *packet)
   int p_no = packet->pnum;
   struct player *pl;
 
-#ifdef CORRUPTED_PACKETS
   if (p_no < 0 || p_no >= MAXPLAYER)
     {
       fprintf(stderr, "handleStats: bad index %d\n", p_no);
       return;
     }
-#endif
 
   pl = &players[p_no];
 
@@ -2580,7 +2542,6 @@ void    handlePlyrInfo(struct plyr_info_spacket *packet)
   struct player *pl;
   static int lastship = -1;
 
-#ifdef CORRUPTED_PACKETS
   if (p_no < 0 || p_no >= MAXPLAYER)
     {
       fprintf(stderr, "handlePlyrInfo: bad index %d\n", p_no);
@@ -2591,7 +2552,6 @@ void    handlePlyrInfo(struct plyr_info_spacket *packet)
       fprintf(stderr, "handlePlyrInfo: bad team %d\n", packet->team);
       return;
     }
-#endif
 
   pl = &players[p_no];
 
@@ -2646,13 +2606,11 @@ void    handlePlanetLoc(struct planet_loc_spacket *packet)
   int pl_no = packet->pnum;
   struct planet *pl;
 
-#ifdef CORRUPTED_PACKETS
   if (pl_no < 0 || pl_no >= MAXPLANETS)
     {
       fprintf(stderr, "handlePlanetLoc: bad index\n");
       return;
     }
-#endif
 
   pl = &planets[pl_no];
   pl_update[pl_no].plu_x = pl->pl_x;
@@ -2692,15 +2650,12 @@ void    handlePlanetLoc(struct planet_loc_spacket *packet)
 
 
 void    handleReserved(struct reserved_spacket *packet
-#ifdef CORRUPTED_PACKETS
 		       , int sock
-#endif
 		       )
 {
   struct reserved_cpacket response;
 
   bzero(&response, sizeof(response));
-#ifdef CORRUPTED_PACKETS
   if (sock == -1) return; /* playback */
 
   if (sock == udpSock)
@@ -2708,7 +2663,6 @@ void    handleReserved(struct reserved_spacket *packet
       fprintf(stderr, "garbage Reserved packet discarded.\n");
       return;
     }
-#endif
 
 #if !defined(BORG)
 
@@ -2884,9 +2838,7 @@ static void dump_prefix(const char *abbr, const char *name) {
 
 void
 handleLtd (struct ltd_spacket *packet
-#ifdef CORRUPTED_PACKETS
 		       , int sock
-#endif
 		       )
 {
   if (packet->version != LTD_VERSION) return;
@@ -3099,13 +3051,11 @@ struct scan_spacket *packet;
 {
   struct player *pp;
 
-#ifdef CORRUPTED_PACKETS
   if (packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handleScan: bad index\n");
       return;
     }
-#endif
 
   if (packet->success)
     {

@@ -62,9 +62,6 @@
 /*	MAXPLAYER		- Maximal number of players + observers 	*/
 #define MAXPLAYER 36
 
-/*	CORRUPTED_PACKETS 	- prevents some seg faults but verbose output	*/
-#define CORRUPTED_PACKETS
-
 /*	ARMY_SLIDER   		- some sort of funky status window thing	*/
 #define ARMY_SLIDER
 

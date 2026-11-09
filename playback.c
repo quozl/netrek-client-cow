@@ -673,9 +673,7 @@ pb_dopacket(char *buf)
 
   /* Call the packet handler and return success (zero). */
   (*(handlers[(unsigned char) buf[0]].handler)) (buf
-#ifdef CORRUPTED_PACKETS
 				 ,-1
-#endif
 				 );
   return 0;
 }
