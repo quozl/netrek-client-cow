@@ -125,5 +125,9 @@ void    getshipdefaults()
 
 void getship(struct ship *shipp, int s_type)
 {
+  if ((unsigned) s_type >= NUM_TYPES)		 /* s_type may come from a
+						  * server packet (SP_PLAYER_INFO
+						  * shiptype) */
+    return;
   memcpy((char *) shipp, (char *) &(shipvals[s_type]), sizeof(struct ship));
 }
