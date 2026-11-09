@@ -356,7 +356,11 @@ void    handleVTorp(unsigned char *sbuf)
       data = &sbuf[3];
     }
 
-  /* we probably should do something clever here - jmn */
+  if ((unsigned char) *which >= MAXPLAYER)
+    {
+      fprintf(stderr, "handleVTorp: bad index %d\n", (unsigned char) *which);
+      return;
+    }
 
   weaponUpdate = 1;
   thetorp = &torps[((unsigned char) *which * 8)];
@@ -436,7 +440,12 @@ void    handleSelfShort(struct youshort_spacket *packet)
   struct player* pl;
   static int seen = 0;
 
-  pl = &players[(int) packet->pnum];
+  if ((unsigned char) packet->pnum >= MAXPLAYER)
+    {
+      fprintf(stderr, "handleSelfShort: bad index %d\n", packet->pnum);
+      return;
+    }
+  pl = &players[(unsigned char) packet->pnum];
 
   if (seen && packet->pnum != me->p_no) become(pl);
   seen++;
@@ -471,7 +480,12 @@ void    handleSelfShip(struct youss_spacket *packet)
 
   if (F_many_self)
     {
-      pl = &players[(int) packet->pad1];
+      if ((unsigned char) packet->pad1 >= MAXPLAYER)
+	{
+	  fprintf(stderr, "handleSelfShip: bad index %d\n", packet->pad1);
+	  return;
+	}
+      pl = &players[(unsigned char) packet->pad1];
     }
   else
     {
@@ -1056,6 +1070,12 @@ void    handleVTorpInfo(unsigned char *sbuf)
   data = &sbuf[4];
   infodata = &sbuf[vtisize[numofbits[(unsigned char) sbuf[1]]]];
 
+  if ((unsigned char) *which >= MAXPLAYER)
+    {
+      fprintf(stderr, "handleVTorpInfo: bad index %d\n", (unsigned char) *which);
+      return;
+    }
+
   weaponUpdate = 1;
   thetorp = &torps[((unsigned char) *which * 8)];
 
@@ -1193,7 +1213,7 @@ void    handleVPlanet(unsigned char *sbuf)
 
   for (i = 0; i < numofplanets; i++, packet++)
     {
-      if (packet->pnum >= MAXPLANETS)
+      if ((unsigned char) packet->pnum >= MAXPLANETS)
 	continue;
 
       plan = &planets[(unsigned char) packet->pnum];
@@ -1988,6 +2008,11 @@ void handleVPhaser(unsigned char *sbuf)
 
   status = packet->status & 0x0f;
   pnum = packet->pnum & 0x3f;
+  if (pnum >= MAXPLAYER)
+    {
+      fprintf(stderr, "handleVPhaser: bad index %d\n", pnum);
+      return;
+    }
   weaponUpdate = 1;
 
   switch (status)
@@ -2012,6 +2037,8 @@ void handleVPhaser(unsigned char *sbuf)
       dir = (unsigned char) packet->dir;
       break;
     }
+  if (target >= MAXPLAYER)			 /* ph_target indexes players[] */
+    target = 0;
   phas = &phasers[pnum];
   phas->ph_status = status;
   phas->ph_dir = dir;
