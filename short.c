@@ -1362,6 +1362,41 @@ char   *whydeadmess[] =
  "[zapped plasma]", "", "[team det]", "[team explosion]"};
 
 
+/* Bounds-checked lookups for the server-supplied indices used in the
+   short warning messages below.  An out-of-range index yields a zeroed
+   placeholder rather than reading past the array, so the name fields
+   stay empty strings and any nested teamlet[]/shipnos[] lookup indexes
+   zero. */
+static struct player *s_player(int n)
+{
+  static struct player none;
+  return ((unsigned) n < MAXPLAYER) ? &players[n] : &none;
+}
+
+static struct planet *s_planet(int n)
+{
+  static struct planet none;
+  return ((unsigned) n < MAXPLANETS) ? &planets[n] : &none;
+}
+
+/* Copy the body of a SHORT_WARNING / STEXTE_STRING packet into out[], a
+   buffer of sizeof(warn->mesg)+1 bytes, bounded by the packet's own
+   length byte (pad3) and NUL-terminated.  The server controls both the
+   length and the content, and the body need not be terminated. */
+static void swarn_body(struct warning_spacket *warn, char *out)
+{
+  int max = (unsigned char) warn->pad3 - 4;	 /* body bytes in packet */
+  size_t n;
+
+  if (max < 0)
+    max = 0;
+  if (max > (int) sizeof(warn->mesg))
+    max = sizeof(warn->mesg);
+  n = strnlen(warn->mesg, (size_t) max);
+  memcpy(out, warn->mesg, n);
+  out[n] = '\0';
+}
+
 void    handleSWarning(struct warning_s_spacket *packet)
 {
   char    buf[80];
@@ -1411,7 +1446,7 @@ void    handleSWarning(struct warning_s_spacket *packet)
 	warning(w_texts[damage]);
       break;
     case PHASER_HIT_TEXT:
-      target = &players[(unsigned char) packet->argument & 0x3f];
+      target = s_player((unsigned char) packet->argument & 0x3f);
       damage = (unsigned char) packet->argument2;
       if ((unsigned char) packet->argument & 64)
 	damage |= 256;
@@ -1434,13 +1469,13 @@ void    handleSWarning(struct warning_s_spacket *packet)
       break;
     case BOMB_TEXT:
       sprintf(buf, "Weapons Officer: Bombarding %s...  Sensors read %d armies left.",
-	      planets[(unsigned char) packet->argument].pl_name,
+	      s_planet((unsigned char) packet->argument)->pl_name,
 	      (unsigned char) packet->argument2);
       warning(buf);
       break;
     case BEAMUP_TEXT:
       sprintf(buf, "%s: Too few armies to beam up",
-	      planets[(unsigned char) packet->argument].pl_name);
+	      s_planet((unsigned char) packet->argument)->pl_name);
       warning(buf);
       break;
     case BEAMUP2_TEXT:
@@ -1449,27 +1484,27 @@ void    handleSWarning(struct warning_s_spacket *packet)
       break;
     case BEAMUPSTARBASE_TEXT:
       sprintf(buf, "Starbase %s: Too few armies to beam up",
-	      players[(unsigned char) packet->argument].p_name);
+	      s_player((unsigned char) packet->argument)->p_name);
       warning(buf);
       break;
     case BEAMDOWNSTARBASE_TEXT:
       sprintf(buf, "No more armies to beam down to Starbase %s.",
-	      players[(unsigned char) packet->argument].p_name);
+	      s_player((unsigned char) packet->argument)->p_name);
       warning(buf);
 
       break;
     case BEAMDOWNPLANET_TEXT:
       sprintf(buf, "No more armies to beam down to %s.",
-	      planets[(unsigned char) packet->argument].pl_name);
+	      s_planet((unsigned char) packet->argument)->pl_name);
       warning(buf);
       break;
     case SBREPORT:
       sprintf(buf, "Transporter Room:  Starbase %s reports all troop bunkers are full!",
-	      players[(unsigned char) packet->argument].p_name);
+	      s_player((unsigned char) packet->argument)->p_name);
       warning(buf);
       break;
     case ONEARG_TEXT:
-      if (packet->argument < NUMVARITEXTS)
+      if ((unsigned char) packet->argument < NUMVARITEXTS)
 	{
 	  sprintf(buf, vari_texts[(unsigned char) packet->argument],
 		  (unsigned char) packet->argument2);
@@ -1480,7 +1515,7 @@ void    handleSWarning(struct warning_s_spacket *packet)
       sprintf(buf, "Beaming down.  (%d/%d) %s has %d armies left",
 	      arg3,
 	      arg4,
-	      planets[(unsigned char) packet->argument].pl_name,
+	      s_planet((unsigned char) packet->argument)->pl_name,
 	      packet->argument2);
       warning(buf);
       break;
@@ -1491,42 +1526,45 @@ void    handleSWarning(struct warning_s_spacket *packet)
     case BEAM_U_TEXT:
       sprintf(buf, "Transferring units.  (%d/%d) Starbase %s has %d armies left",
               (unsigned char) arg3, (unsigned char) arg4,
-              players[(unsigned char) packet->argument].p_name,
+              s_player((unsigned char) packet->argument)->p_name,
               (unsigned char) packet->argument2);
       warning(buf);
       break;
     case LOCKPLANET_TEXT:
-      sprintf(buf, "Locking onto %s", planets[(unsigned char) packet->argument].pl_name);
+      sprintf(buf, "Locking onto %s", s_planet((unsigned char) packet->argument)->pl_name);
       warning(buf);
       break;
     case SBRANK_TEXT:
-      sprintf(buf, "You need a rank of %s or higher to command a starbase!",
-              ranks[(unsigned char) packet->argument].name);
+      if ((unsigned char) packet->argument < nranks)
+        sprintf(buf, "You need a rank of %s or higher to command a starbase!",
+                ranks[(unsigned char) packet->argument].name);
+      else
+        sprintf(buf, "You need a higher rank to command a starbase!");
       warning(buf);
       break;
     case SBDOCKREFUSE_TEXT:
       sprintf(buf, "Starbase %s refusing us docking permission captain.",
-              players[(unsigned char) packet->argument].p_name);
+              s_player((unsigned char) packet->argument)->p_name);
       warning(buf);
       break;
     case SBDOCKDENIED_TEXT:
       sprintf(buf, "Starbase %s: Permission to dock denied, all bays occupied.",
-              players[(unsigned char) packet->argument].p_name);
+              s_player((unsigned char) packet->argument)->p_name);
       warning(buf);
       break;
     case SBLOCKSTRANGER:
       sprintf(buf, "Locking onto %s (%c%c)",
-              players[(unsigned char) packet->argument].p_name,
-              teamlet[players[(unsigned char) packet->argument].p_team],
-              shipnos[players[(unsigned char) packet->argument].p_no]);
+              s_player((unsigned char) packet->argument)->p_name,
+              teamlet[s_player((unsigned char) packet->argument)->p_team],
+              shipnos[s_player((unsigned char) packet->argument)->p_no]);
       warning(buf);
       break;
     case SBLOCKMYTEAM:
       sprintf(buf, "Locking onto %s (%c%c) (docking is %s)",
-              players[(unsigned char) packet->argument].p_name,
-              teamlet[players[(unsigned char) packet->argument].p_team],
-              shipnos[players[(unsigned char) packet->argument].p_no],
-              (players[(unsigned char) packet->argument].p_flags & PFDOCKOK) ? "enabled" : "disabled");
+              s_player((unsigned char) packet->argument)->p_name,
+              teamlet[s_player((unsigned char) packet->argument)->p_team],
+              shipnos[s_player((unsigned char) packet->argument)->p_no],
+              (s_player((unsigned char) packet->argument)->p_flags & PFDOCKOK) ? "enabled" : "disabled");
       warning(buf);
       break;
     case DMKILL:
@@ -1642,8 +1680,8 @@ void    handleSWarning(struct warning_s_spacket *packet)
 		       players[packet->argument].p_name,
 		       teamlet[players[packet->argument].p_team],
 		       shipnos[packet->argument],
-		       planets[(unsigned char) packet->argument2].pl_name,
-	      teamlet[planets[(unsigned char) packet->argument2].pl_owner]);
+		       s_planet((unsigned char) packet->argument2)->pl_name,
+	      teamlet[s_planet((unsigned char) packet->argument2)->pl_owner]);
 	if (why_dead)
 	  {
 	    add_whydead(msg.mesg, karg5);
@@ -1675,7 +1713,7 @@ void    handleSWarning(struct warning_s_spacket *packet)
 	makedistress(&dist, msg.mesg, rcm_msg[3].macro);
 #else
 	char    buf1[80];
-	(void) sprintf(buf, "%-3s->%-3s", planets[(unsigned char) packet->argument2].pl_name, teamshort[planets[(unsigned char) packet->argument2].pl_owner]);
+	(void) sprintf(buf, "%-3s->%-3s", s_planet((unsigned char) packet->argument2)->pl_name, teamshort[s_planet((unsigned char) packet->argument2)->pl_owner]);
 	(void) sprintf(buf1, "We are being attacked by %s %c%c who is %d%% damaged.",
 		       players[packet->argument].p_name,
 		       teamlet[players[packet->argument].p_team],
@@ -1687,7 +1725,7 @@ void    handleSWarning(struct warning_s_spacket *packet)
 	msg.type = SP_MESSAGE;
 	msg.mesg[79] = '\0';
 	msg.m_flags = MTEAM | MBOMB | MVALID;
-	msg.m_recpt = planets[(unsigned char) packet->argument2].pl_owner;
+	msg.m_recpt = s_planet((unsigned char) packet->argument2)->pl_owner;
 	msg.m_from = 255;
 	handleMessage(&msg);
       }
@@ -1710,19 +1748,19 @@ void    handleSWarning(struct warning_s_spacket *packet)
 	char    buf1[80];
 
 	(void) sprintf(buf, "%s destroyed by %s (%c%c)",
-		       planets[(unsigned char) packet->argument].pl_name,
+		       s_planet((unsigned char) packet->argument)->pl_name,
 		       players[packet->argument2].p_name,
 		       teamlet[players[packet->argument2].p_team],
 		       shipnos[(unsigned char) packet->argument2]);
 	(void) sprintf(buf1, "%-3s->%-3s",
-		       planets[(unsigned char) packet->argument].pl_name, teamshort[planets[(unsigned char) packet->argument].pl_owner]);
+		       s_planet((unsigned char) packet->argument)->pl_name, teamshort[s_planet((unsigned char) packet->argument)->pl_owner]);
 	(void) sprintf(msg.mesg, "%s %s", buf1, buf);
 #endif
 
 	msg.type = SP_MESSAGE;
 	msg.mesg[79] = '\0';
 	msg.m_flags = MTEAM | MDEST | MVALID;
-	msg.m_recpt = planets[(unsigned char) packet->argument].pl_owner;
+	msg.m_recpt = s_planet((unsigned char) packet->argument)->pl_owner;
 	msg.m_from = 255;
 	handleMessage(&msg);
       }
@@ -1745,19 +1783,19 @@ void    handleSWarning(struct warning_s_spacket *packet)
 	char    buf1[80];
 
 	(void) sprintf(buf, "%s taken over by %s (%c%c)",
-		       planets[(unsigned char) packet->argument].pl_name,
+		       s_planet((unsigned char) packet->argument)->pl_name,
 		       players[packet->argument2].p_name,
 		       teamlet[players[packet->argument2].p_team],
 		       shipnos[packet->argument2]);
 	(void) sprintf(buf1, "%-3s->%-3s",
-		       planets[(unsigned char) packet->argument].pl_name, teamshort[players[packet->argument2].p_team]);
+		       s_planet((unsigned char) packet->argument)->pl_name, teamshort[players[packet->argument2].p_team]);
 	(void) sprintf(msg.mesg, "%s %s", buf1, buf);
 #endif
 
 	msg.type = SP_MESSAGE;
 	msg.mesg[79] = '\0';
 	msg.m_flags = MTEAM | MTAKE | MVALID;
-	msg.m_recpt = players[(unsigned char) packet->argument2].p_team;
+	msg.m_recpt = s_player((unsigned char) packet->argument2)->p_team;
 	msg.m_from = 255;
 	handleMessage(&msg);
       }
@@ -1781,7 +1819,7 @@ void    handleSWarning(struct warning_s_spacket *packet)
 	makedistress(&dist, msg.mesg, rcm_msg[6].macro);
 #else
 	(void) sprintf(msg.mesg, "GOD->ALL %s (%c%c) was kill %0.2f for the GhostBusters",
-		       players[(unsigned char) packet->argument].p_name, teamlet[players[(unsigned char) packet->argument].p_team],
+		       s_player((unsigned char) packet->argument)->p_name, teamlet[s_player((unsigned char) packet->argument)->p_team],
 		       shipnos[(unsigned char) packet->argument],
 		       (float) damage / 100.0);
 #endif
@@ -1807,13 +1845,13 @@ void    handleSWarning(struct warning_s_spacket *packet)
 	    sprintf(buf, "+%d", arg3);
 	  }
 	(void) sprintf(msg.mesg, "GOD->ALL %s(%s) (%c%c%s) killed by %s (%c)",
-		       players[(unsigned char) packet->argument].p_name,
-	  shiptype[players[(unsigned char) packet->argument].p_ship.s_type],
-		  teamlet[players[(unsigned char) packet->argument].p_team],
+		       s_player((unsigned char) packet->argument)->p_name,
+	  shiptype[s_player((unsigned char) packet->argument)->p_ship.s_type],
+		  teamlet[s_player((unsigned char) packet->argument)->p_team],
 		       shipnos[(unsigned char) packet->argument],
 		       buf,
-		       planets[(unsigned char) packet->argument2].pl_name,
-	      teamlet[planets[(unsigned char) packet->argument2].pl_owner]);
+		       s_planet((unsigned char) packet->argument2)->pl_name,
+	      teamlet[s_planet((unsigned char) packet->argument2)->pl_owner]);
 	if (why_dead)
 	  {
 	    add_whydead(msg.mesg, karg5);
@@ -1913,28 +1951,36 @@ void    handleSWarning(struct warning_s_spacket *packet)
 	}
       break;
     case STEXTE:
-      warning(s_texte[(unsigned char) packet->argument]);
+      {
+	char *s = s_texte[(unsigned char) packet->argument];
+
+	if (s != NULL)				 /* may never have been set */
+	  warning(s);
+      }
       break;
     case SHORT_WARNING:
       {
 	struct warning_spacket *warn = (struct warning_spacket *) packet;
+	char body[sizeof(warn->mesg) + 1];
 
-	warning(warn->mesg);
+	swarn_body(warn, body);
+	warning(body);
       }
       break;
     case STEXTE_STRING:
       {
 	struct warning_spacket *warn = (struct warning_spacket *) packet;
+	int idx = (unsigned char) warn->pad2;
+	char body[sizeof(warn->mesg) + 1];
 
-	warning(warn->mesg);
-	s_texte[(unsigned char) warn->pad2] = (char *) malloc(warn->pad3 - 4);
-	if (s_texte[(unsigned char) warn->pad2] == NULL)
+	swarn_body(warn, body);
+	warning(body);
+	s_texte[idx] = strdup(body);
+	if (s_texte[idx] == NULL)
 	  {
-	    s_texte[(unsigned char) warn->pad2] = no_memory;
+	    s_texte[idx] = no_memory;
 	    warning("Could not add warning! (No memory!)");
 	  }
-	else
-	  strcpy(s_texte[(unsigned char) warn->pad2], warn->mesg);
       }
       break;
     default:
