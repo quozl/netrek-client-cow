@@ -1361,6 +1361,8 @@ char   *whydeadmess[] =
  "[detted photon]", "[chain explosion]",
  "[zapped plasma]", "", "[team det]", "[team explosion]"};
 
+int     whydeadmess_count = (int) (sizeof(whydeadmess) / sizeof(whydeadmess[0]));
+
 
 /* Bounds-checked lookups for the server-supplied indices used in the
    short warning messages below.  An out-of-range index yields a zeroed

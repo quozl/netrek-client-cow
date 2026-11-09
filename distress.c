@@ -205,6 +205,24 @@ void Dist2Mesg(struct distress *dist, char *buf)
     }
 }
 
+/* Bounds-checked lookups for the indices carried in a distress struct.
+   For an RCM distress these come straight from the server (see
+   handleSWarning), so an out-of-range index must yield a zeroed
+   placeholder rather than read past players[]/planets[]. */
+static struct player *dplayer(int n)
+{
+  static struct player none;
+  return ((unsigned) n < MAXPLAYER) ? &players[n] : &none;
+}
+
+static struct planet *dplanet(int n)
+{
+  static struct planet none;
+  return ((unsigned) n < MAXPLANETS) ? &planets[n] : &none;
+}
+
+extern int whydeadmess_count;
+
 /* small permutation on the newmacro code... this takes a pointer to a
  * distress structure and a pointer to a macro syntax string, and converts it
  * into a line of text.  9/1/93 - jn */
@@ -243,7 +261,7 @@ int makedistress(struct distress *dist, char *cry, char *pm)
   char    c;
 
 
-  sender = &players[dist->sender];
+  sender = dplayer(dist->sender);
 
   if (!(*pm))
     {
@@ -318,22 +336,22 @@ int makedistress(struct distress *dist, char *cry, char *pm)
 	      switch (c)
 		{
 		case 'p':
-		  j = &players[dist->tclose_j];
+		  j = dplayer(dist->tclose_j);
 		  break;
 		case 'g':
-		  j = &players[dist->tclose_fr];
+		  j = dplayer(dist->tclose_fr);
 		  break;
 		case 'h':
-		  j = &players[dist->tclose_en];
+		  j = dplayer(dist->tclose_en);
 		  break;
 		case 'P':
-		  j = &players[dist->close_j];
+		  j = dplayer(dist->close_j);
 		  break;
 		case 'G':
-		  j = &players[dist->close_fr];
+		  j = dplayer(dist->close_fr);
 		  break;
 		default:
-		  j = &players[dist->close_en];
+		  j = dplayer(dist->close_en);
 		  break;
 		}
 	      *pbuf1++ = j->p_mapchars[1];
@@ -342,14 +360,14 @@ int makedistress(struct distress *dist, char *cry, char *pm)
 	    case 'n':				 /* push planet armies into * 
 						  * 
 						  * * buf */
-	      l = &planets[dist->tclose_pl];
+	      l = dplanet(dist->tclose_pl);
 	      APPEND_INT(pbuf1,
 		       ((l->pl_info & sender->p_team) ? l->pl_armies : -1));
 	      break;
 	    case 'B':
 	      cap = 1;
 	    case 'b':				 /* push planet into buf */
-	      l = &planets[dist->close_pl];
+	      l = dplanet(dist->close_pl);
 	      tmp[0] = l->pl_name[0] - 'A' + 'a';
 	      tmp[1] = l->pl_name[1];
 	      tmp[2] = l->pl_name[2];
@@ -360,7 +378,7 @@ int makedistress(struct distress *dist, char *cry, char *pm)
 	    case 'L':
 	      cap = 1;
 	    case 'l':				 /* push planet into buf */
-	      l = &planets[dist->tclose_pl];
+	      l = dplanet(dist->tclose_pl);
 	      tmp[0] = l->pl_name[0] - 'A' + 'a';
 	      tmp[1] = l->pl_name[1];
 	      tmp[2] = l->pl_name[2];
@@ -369,7 +387,7 @@ int makedistress(struct distress *dist, char *cry, char *pm)
 	      cap = 0;
 	      break;
 	    case 'N':				 /* push planet into buf */
-	      l = &planets[dist->tclose_pl];
+	      l = dplanet(dist->tclose_pl);
 	      APPEND(pbuf1, l->pl_name);
 	      break;
 	    case 'Z':				 /* push a 3 character team * 
@@ -379,20 +397,20 @@ int makedistress(struct distress *dist, char *cry, char *pm)
 	    case 'z':				 /* push a 3 character team * 
 						  * 
 						  * * name into buf */
-	      l = &planets[dist->tclose_pl];
+	      l = dplanet(dist->tclose_pl);
 	      APPEND_CAP(pbuf1, cap, teamshort[l->pl_owner]);
 	      cap = 0;
 	      break;
 	    case 't':				 /* push a team character * * 
 						  * into buf */
-	      l = &planets[dist->tclose_pl];
+	      l = dplanet(dist->tclose_pl);
 	      *pbuf1++ = teamlet[l->pl_owner];
 	      break;
 	    case 'T':				 /* push my team into buf */
 	      *pbuf1++ = teamlet[sender->p_team];
 	      break;
 	    case 'r':				 /* push target into buf */
-	      j = &players[dist->tclose_j];
+	      j = dplayer(dist->tclose_j);
 	      *pbuf1++ = teamlet[j->p_team];
 	      break;
 	    case 'c':				 /* push my id char into buf */
@@ -403,7 +421,8 @@ int makedistress(struct distress *dist, char *cry, char *pm)
 #ifdef RCM
 	      if (dist->distype == rcm)		 /* whydead for RCM */
 		{
-		  APPEND(pbuf1, whydeadmess[dist->wtmp]);
+		  if ((unsigned) dist->wtmp < (unsigned) whydeadmess_count)
+		    APPEND(pbuf1, whydeadmess[dist->wtmp]);
 		}
 	      else
 #endif
@@ -423,7 +442,7 @@ int makedistress(struct distress *dist, char *cry, char *pm)
 	      cap = 1;
 	    case 'k':
 	      if (cap)
-		j = &players[dist->tclose_j];
+		j = dplayer(dist->tclose_j);
 	      else
 		j = sender;
 #ifdef RCM
@@ -452,7 +471,7 @@ int makedistress(struct distress *dist, char *cry, char *pm)
 	    case 'u':				 /* push player name into buf 
 						  * 
 						  */
-	      j = &players[dist->tclose_j];
+	      j = dplayer(dist->tclose_j);
 	      APPEND_CAP(pbuf1, cap, j->p_name);
 	      cap = 0;
 	      break;
