@@ -2625,6 +2625,7 @@ void    handlePlanetLoc(struct planet_loc_spacket *packet)
 
   pl->pl_x = ntohl(packet->x);
   pl->pl_y = ntohl(packet->y);
+  packet->name[sizeof(packet->name) - 1] = '\0';
   strcpy(pl->pl_name, packet->name);
   pl->pl_namelen = strlen(packet->name);
   pl->pl_flags |= (PLREDRAW | PLCLEAR);
@@ -2805,7 +2806,7 @@ handleRank (struct rank_spacket *packet)
   int i = packet->rnum;
   int j = packet->rmax + 1;
 
-  if (i < 0 || j < 0 || i > j) return;
+  if (i < 0 || j < 0 || i >= j) return;
   if (j > nranks) {
     ranks = (struct rank *) realloc(ranks, j * sizeof(struct rank));
     if (ranks == NULL) {
