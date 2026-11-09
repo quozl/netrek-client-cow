@@ -1113,6 +1113,10 @@ rpb_init(void)
 void
 rpb_insert(int diskpos, int hdl)
 {
+  if (hdl < 0 || hdl >= RPB_TOTAL)		 /* hdl derives from a packet
+						  * index; a corrupt recording
+						  * can push it out of range */
+    return;
   if (current >= max_alloc)
     {
       /* Expand table size */
