@@ -1584,7 +1584,7 @@ void    handlePlayer(struct player_spacket *packet)
   register struct player *pl;
   int     x, y;
 
-  if (packet->pnum >= MAXPLAYER)
+  if ((unsigned char) packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handlePlayer: bad index %d\n", packet->pnum);
       return;
@@ -1851,7 +1851,7 @@ void    handlePlanet(struct planet_spacket *packet)
   /* FAT: prevent excessive redraw */
   int     redraw = 0;
 
-  if (packet->pnum >= MAXPLANETS)
+  if ((unsigned char) packet->pnum >= MAXPLANETS)
     {
       fprintf(stderr, "handlePlanet: bad index %d\n", packet->pnum);
       return;
@@ -1907,7 +1907,7 @@ void    handlePhaser(struct phaser_spacket *packet)
 {
   struct phaser *phas;
 
-  if (packet->pnum >= MAXPLAYER)
+  if ((unsigned char) packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handlePhaser: bad index %d\n", packet->pnum);
       return;
@@ -2161,7 +2161,7 @@ void    handleFlags(struct flags_spacket *packet)
 
   pl = &players[(unsigned char) packet->pnum];
 
-  if (packet->pnum >= MAXPLAYER)
+  if ((unsigned char) packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handleFlags: bad index %d\n", packet->pnum);
       return;
@@ -2196,7 +2196,7 @@ void    handleFlags(struct flags_spacket *packet)
 void    handleKills(struct kills_spacket *packet)
 {
 
-  if (packet->pnum >= MAXPLAYER)
+  if ((unsigned char) packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handleKills: bad index %d\n", packet->pnum);
       return;
@@ -2232,7 +2232,7 @@ void    handlePStatus(struct pstatus_spacket *packet)
 {
   register struct player *j;
 
-  if (packet->pnum >= MAXPLAYER)
+  if ((unsigned char) packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handlePStatus: bad index %d\n", packet->pnum);
       return;
@@ -2547,7 +2547,7 @@ void    handlePlyrInfo(struct plyr_info_spacket *packet)
       fprintf(stderr, "handlePlyrInfo: bad index %d\n", p_no);
       return;
     }
-  if (packet->team > ALLTEAM)
+  if ((unsigned char) packet->team > ALLTEAM)
     {
       fprintf(stderr, "handlePlyrInfo: bad team %d\n", packet->team);
       return;
@@ -3051,7 +3051,7 @@ struct scan_spacket *packet;
 {
   struct player *pp;
 
-  if (packet->pnum >= MAXPLAYER)
+  if ((unsigned char) packet->pnum >= MAXPLAYER)
     {
       fprintf(stderr, "handleScan: bad index\n");
       return;
@@ -3059,7 +3059,7 @@ struct scan_spacket *packet;
 
   if (packet->success)
     {
-      pp = &players[packet->pnum];
+      pp = &players[(unsigned char) packet->pnum];
       pp->p_fuel = ntohl(packet->p_fuel);
       pp->p_armies = ntohl(packet->p_armies);
       pp->p_shield = ntohl(packet->p_shield);
