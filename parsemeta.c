@@ -457,7 +457,8 @@ static void version_r(struct sockaddr_in *address) {
       grow(1);
       sp = serverlist + num_servers;
       num_servers++;
-      strncpy(sp->address,host,LINE);
+      strncpy(sp->address,host,LINE - 1);
+      sp->address[LINE - 1] = '\0';		 /* strncpy may not terminate */
       sp->port = port;
       sp->age = age;
       sp->when = now;
