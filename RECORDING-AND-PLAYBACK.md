@@ -180,13 +180,6 @@ On X11, snapshots need the `CAMERA` build option (on by default) and
 Imlib2.  The image is the size the window has on screen: 500x500 at
 scale 1, and 1000x1000 at `--scale 2`.
 
-The PNG has an alpha channel that is all zero, so many viewers show
-the image as blank or white.  Remove the alpha channel to see it:
-
-```sh
-convert netrek-012.png -alpha off frame-012.png
-```
-
 ### Full screen
 
 <kbd>"</kbd> works in playback as it does in a game.  On X11 it needs
@@ -338,8 +331,6 @@ client whose `handlers[]` sizes match the protocol can read it.
 
 ## Known issues
 
-* **Snapshot alpha.**  Snapshot PNGs have an all-zero alpha channel (see
-  [Snapshots](#snapshots)).
 * **Closing the window does not quit.**  On X11 the window is hidden,
   and the close event sends a quit request to a server.  There is no
   server in playback, so the client keeps running with no window, and

@@ -13,7 +13,7 @@ static Display *disp = NULL;
 static Visual *vis = NULL;
 static Screen *scr = NULL;
 static Colormap cm;
-static Window rw, tw;
+static Window tw;
 static int rx, ry;
 static unsigned int rdx, rdy;
 static int frame;
@@ -32,7 +32,6 @@ void camera_init(Display *arg_disp, Window arg_window) {
   scr = ScreenOfDisplay(disp, DefaultScreen(disp));
   vis = DefaultVisual(disp, XScreenNumberOfScreen(scr));
   cm = DefaultColormap(disp, XScreenNumberOfScreen(scr));
-  rw = RootWindow(disp, XScreenNumberOfScreen(scr));
 
   imlib_context_set_display(disp);
   imlib_context_set_visual(vis);
@@ -63,8 +62,10 @@ void camera_snap(Display *arg_disp, Window arg_window)
   char *name;
 
   camera_init(arg_disp, arg_window);
-  image = imlib_create_image_from_drawable(rw, rx, ry, rdx, rdy, 0);
+  /* no mask, the window is opaque */
+  image = imlib_create_image_from_drawable(0, rx, ry, rdx, rdy, 0);
   imlib_context_set_image(image);
+  imlib_image_set_has_alpha(0);
   imlib_image_attach_data_value("quality", NULL, 15, NULL);
   name = malloc(MAXFRAMEFILENAMESIZE);
   snprintf(name, MAXFRAMEFILENAMESIZE-1, "netrek-%03d.png", frame++);
