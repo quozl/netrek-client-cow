@@ -1056,6 +1056,7 @@ static void keyaction(W_Event * data)
 	case 'I':
 	case 'i':
 	case '?':
+	case '"':				 /* full screen toggle */
 	  /* Do the normal function */
 	  /* Used for commands that do not try to send packets */
 	  break;
