@@ -157,8 +157,10 @@ int main2(int argc, char **argv)
 #ifdef RECORDGAME
 	    case 'F':
 	      inplayback = 1;
-              if (*(ptr+1) == 'i')
+              if (*(ptr+1) == 'i') {
                   pb_create_index = 1;
+                  ptr++;		 /* not also the -i option */
+              }
 	      /* No break */
 	    case 'f':
 	      recordFileName = *argv;

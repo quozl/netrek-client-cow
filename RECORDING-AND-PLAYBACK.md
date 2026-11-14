@@ -205,10 +205,6 @@ every 1000 frames, then exits at the end of the file.  If the
 recording is replaced, run it again; a stale index sends jumps to the
 wrong places.
 
-As a side effect, `-Fi` is also parsed as the separate option `-i`,
-so `Ignoring signals SIGSEGV and SIGBUS` is printed.  This is harmless
-in playback.
-
 ### `game.rec.idx`: text index
 
 One line every 100 frames:
