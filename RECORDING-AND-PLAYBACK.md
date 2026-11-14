@@ -288,6 +288,12 @@ The reader, `pb_dopacket()` in `playback.c`, works like this:
 3. Read the rest of the packet.
 4. Call the normal packet handler, just as for a live server.
 
+A file may be corrupt, so step 2 checks the packet before reading on.
+If the type is not known to the client, or the size is less than the
+bytes already read or more than the 324-byte buffer, playback prints
+`playback: bad packet type T size S at offset N` on standard error.
+It then stops as if at the end of the file.
+
 Because the stream includes the server's `SP_FEATURE` and `SP_S_REPLY`
 packets, playback switches to the same features and short-packet mode
 the recording client used.  This happens automatically as those packets
@@ -339,13 +345,6 @@ client whose `handlers[]` sizes match the protocol can read it.
   The view goes to wherever the dummy viewpoint was last, which at first
   is the centre of the galaxy.  Press <kbd>;</kbd> a second time to
   reach the planet.
-* **Recordings are trusted.**  `pb_dopacket()` does not check the type
-  byte or the calculated size.  The live reader in `readFromServer()`
-  does check both.  A corrupt or crafted file can make playback call a
-  NULL handler (type 0), index past `handlers[]` (type above 62), or
-  overflow its 324-byte packet buffer.  For example, an `SP_S_PLAYER`
-  with a big header can claim up to 1032 bytes.  Only play recordings
-  you trust.
 * **Snapshot alpha.**  Snapshot PNGs have an all-zero alpha channel (see
   [Snapshots](#snapshots)).
 * **Closing the window does not quit.**  On X11 the window is hidden,
@@ -361,7 +360,7 @@ client whose `handlers[]` sizes match the protocol can read it.
 | `main.c` | `-f`, `-F` and `-Fi` option parsing; calls `pbmain()` or `cowmain()`. |
 | `cowmain.c` | Opens the recording for `-f`.  `terminate()` closes it.  `applyScale()` is shared with playback. |
 | `parsemeta.c` | Passes `-f` on to games started from the server list, numbering the files. |
-| `socket.c` | `readFromServer()` writes each packet to `recordFile`.  `handlers[]` gives packet sizes.  `sock == -1` stops packets being sent in playback. |
+| `socket.c` | `readFromServer()` writes each packet to `recordFile`.  `handlers[]` gives packet sizes, which playback reads through `spacket_size()`.  `sock == -1` stops packets being sent in playback. |
 | `playback.c` | `pbmain()` sets up and runs the playback loop.  `pbsetspeed()` handles playback keys.  `readFromFile()` reads frames and jumps.  `pb_dopacket()` reads packets.  The index code and reverse playback (`rpb_*`) are here too. |
 | `redraw.c` | `intrupt()` calls `readFromFile()` instead of `readFromServer()` while `playback` is set. |
 | `input.c` | `keyaction()` filters keys during playback. |

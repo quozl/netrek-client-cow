@@ -81,6 +81,8 @@ int pb_snapping = 0;			/* non-zero if taking camera snapshots	*/
 const char *INDEX_FORMAT = "%d,%d,%d";
 const int INDEX_GRANULARITY = 100;
 
+#define MAXPACKETSIZE 324 /* SP_LTD, the largest packet */
+
 static int packet_size = 0;
 
 struct player dummyme;
@@ -637,6 +639,7 @@ int
 pb_dopacket(char *buf)
 {
   int size, count;
+  long pos = ftell(recordFile);
 
   count = fread(buf, 1, 4, recordFile);
   if (count < 4)
@@ -646,7 +649,7 @@ pb_dopacket(char *buf)
 
 
   /* Determine how many more bytes we need to read. */
-  size = handlers[(unsigned char) buf[0]].size;
+  size = spacket_size((unsigned char) buf[0]);
   if (size == -1)
     {
       if (buf[0] == SP_S_MESSAGE)
@@ -659,6 +662,16 @@ pb_dopacket(char *buf)
 	    }
 	}
       size = getvpsize(buf);
+    }
+
+  /* The type and size come from the file, which may be corrupt.  An
+     unknown type has size 0.  Do not call a handler for it, and do not
+     read past the end of buf. */
+  if (size < count || size > MAXPACKETSIZE)
+    {
+      fprintf(stderr, "playback: bad packet type %d size %d at offset %ld\n",
+	      (unsigned char) buf[0], size, pos);
+      return 1;
     }
 
   packet_size = size;
@@ -735,7 +748,6 @@ int readFromFile() {
 
 static int readFromFile0()
 {
-#define MAXPACKETSIZE 324 /* SP_LTD */
   static uint aligned_buf[MAXPACKETSIZE/sizeof(uint)];
   static int num_context_written = 0;
 

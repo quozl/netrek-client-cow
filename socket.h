@@ -14,6 +14,7 @@ void socketPause(void);
 int readFromServer(fd_set *readfds);
 // int dotimers(void);
 int getvpsize(char *bufptr);
+int spacket_size(int type);
 // int doRead(int asock);
 // void handleTorp(struct torp_spacket *packet);
 // void handleTorpInfo(struct torp_info_spacket *packet);

@@ -421,6 +421,15 @@ int     sizes[] =
 #define NUM_PACKETS (sizeof(handlers) / sizeof(handlers[0]) - 1)
 #define NUM_SIZES (sizeof(sizes) / sizeof(sizes[0]) - 1)
 
+/* Size of a server packet of this type: the fixed size, -1 if the size
+ * varies and comes from getvpsize(), or 0 if the type is not known. */
+int spacket_size(int type)
+{
+  if (type < 1 || type > (int) NUM_PACKETS)
+    return 0;
+  return handlers[type].size;
+}
+
 
 #ifdef PACKET_LOG
 /* stuff useful for logging server packets to see how much bandwidth netrek
