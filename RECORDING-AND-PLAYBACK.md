@@ -28,9 +28,10 @@ server sends is appended to the file, exactly as it arrived.
 * The recording holds the updates the server actually sent.  If the
   display lags during the game, the client asks the server for fewer
   updates, printing `redraw: visual latency ... drop to N ups` on
-  standard error.  From then on the recording has only N frames per
-  second of game time, and playback looks jerky at any speed.  Playback
-  itself never steps down.
+  standard error.  The server reports the new rate, and from then on
+  the recording has only N frames per second of game time.  Playback
+  follows the change, but the game looks jerky.  Playback itself never
+  steps down.
 * The file is written through stdio and closed when the client quits.
   If the client is killed or crashes, the last buffer is lost (up to
   4 KiB), and the file ends on a 4096-byte boundary, perhaps part way
@@ -101,11 +102,20 @@ updates per second the client used while recording, for example 10 or
 is what `=` prints and what `j` jumps to.  It is not the sequence
 number inside the packet.
 
-Speed is set as a delay between frames, not as a frame rate.  The real
-rate also depends on how long drawing takes.  The default delay is
-200 ms (key `3`).  That is half speed for a 10 ups recording, and a
-fifth of real time for 25 ups.  Real time is about key `4` for 10 ups,
-and between `5` and `6` for 25 ups.
+Playback starts in real time, at one frame per update interval of the
+recording.  The server reports its update rate (an `SP_FEATURE` packet
+named `UPS`) when the client connects, and again whenever the rate
+changes.  Playback follows each report as it is read, so a recording
+that drops from 25 to 10 updates a second plays at 25 and then 10
+frames a second.  Reverse play keeps the rate last read.  Servers from
+before update rates could be changed sent no report, and their
+recordings play at 5 frames a second, the rate of that time.
+
+Pressing a speed key leaves real time; only restarting playback returns
+to it.  The keys set the interval from the start of one frame to the
+start of the next, so the time taken to draw a frame is part of the
+interval.  A display too slow to draw a frame within the interval falls
+behind.
 
 ### Keys
 
@@ -121,10 +131,10 @@ one of these keys, playback sees the remapped character.
 | <kbd>Backspace</kbd> | Step back one frame, then pause. |
 | <kbd>)</kbd> | Play forward. |
 | <kbd>(</kbd> | Play in reverse at the current speed. |
-| <kbd>1</kbd> ... <kbd>8</kbd> | Frame delay 800, 400, 200, 100, 50, 25, 12.5, 6.25 ms. |
-| <kbd>9</kbd> <kbd>!</kbd> <kbd>@</kbd> <kbd>#</kbd> <kbd>%</kbd> | No delay: as fast as possible. |
-| <kbd><</kbd> | Halve the delay (faster). |
-| <kbd>></kbd> | Double the delay (slower).  Has no effect at zero delay; use a number key. |
+| <kbd>1</kbd> ... <kbd>8</kbd> | Frame interval 800, 400, 200, 100, 50, 25, 12.5, 6.25 ms. |
+| <kbd>9</kbd> <kbd>!</kbd> <kbd>@</kbd> <kbd>#</kbd> <kbd>%</kbd> | No interval: as fast as possible. |
+| <kbd><</kbd> | Halve the interval (faster).  In real time, starts from the real time interval. |
+| <kbd>></kbd> | Double the interval (slower), as for <kbd><</kbd>.  Has no effect at zero; use a number key. |
 | <kbd>R</kbd> | Rewind to the start, set the frame number to 0 and play forward.  Game state is not cleared first. |
 | <kbd>j</kbd> | Jump: pause, then type a frame number (up to 6 digits, echoed on standard output) and press <kbd>Return</kbd>.  Playback pauses at that frame. |
 | <kbd>J</kbd> | While typing a jump, cancel it. |
@@ -345,5 +355,5 @@ The playback loop in `pbmain()`, once per pass:
 1. Handle pending window events (keys, exposes).
 2. `intrupt()`: read one frame (or reverse one frame), then redraw.
 3. `W_Flush()`.
-4. Sleep for the frame delay, unless single-stepping.
+4. Wait out the rest of the frame interval, unless single-stepping.
 5. Take a snapshot if snapshot mode is on.

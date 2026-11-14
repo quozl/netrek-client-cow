@@ -65,7 +65,15 @@ extern int opened_info;				 /* counter for infowin *
 
 extern jmp_buf env;
 
-int     pbdelay = 200000; /* todo; detect server update rate */
+int     pbdelay = 200000; /* frame interval once a speed is chosen, or paused */
+
+/* Until a speed is chosen, play in real time: one frame per update
+ * interval of the recording.  Servers report their update rate, and each
+ * change to it, with an SP_FEATURE "UPS" packet.  Recordings from before
+ * that have none, and were made at the old rate of 5 updates a second. */
+#define PB_OLD_UPS 5
+int     pb_realtime = 1;
+int     pb_ups = 0; /* update rate of the recording, 0 if not reported */
 
 int *pb_index;
 int pb_num_index = 0;
@@ -105,6 +113,46 @@ static int readFromFile0();
 
 struct player *packetsme;
 struct player *displayme;
+
+/* Delay between frames in real time. */
+static int pb_realtime_delay(void)
+{
+  return 1000000 / (pb_ups > 0 ? pb_ups : PB_OLD_UPS);
+}
+
+/* Delay between frames now: in real time while playing, otherwise as
+ * chosen, or as set while paused. */
+static int pb_frame_delay(void)
+{
+  if (pb_realtime && playback != PL_PAUSE)
+    return pb_realtime_delay();
+  return pbdelay;
+}
+
+/* Wait until delay microseconds after the end of the last wait, so that
+ * the time taken to read and draw a frame is part of the delay. */
+static void pb_wait(int delay)
+{
+  static struct timeval last;
+  struct timeval now;
+  long elapsed;
+
+  gettimeofday(&now, NULL);
+  elapsed = (now.tv_sec - last.tv_sec) * 1000000L
+    + (now.tv_usec - last.tv_usec);
+  if (elapsed >= 0 && elapsed < delay)
+    usleep(delay - elapsed);
+  gettimeofday(&last, NULL);
+}
+
+/* Note the update rate the server reports. */
+static void pb_feature(struct feature_cpacket *packet)
+{
+  int value = ntohl(packet->value);
+
+  if (strncmp(packet->name, "UPS", sizeof(packet->name)) == 0 && value > 0)
+    pb_ups = value;
+}
 
 int
         pbmain(char *name)
@@ -214,6 +262,7 @@ int
   }
   if (pb_create_index) {
       pbdelay = 0;
+      pb_realtime = 0;
       playback = PL_FORWARD;
       printf("Creating index.\n");
   }
@@ -386,7 +435,7 @@ int
 
       intrupt(NULL);
       W_Flush();
-      if (!pb_stepping) usleep(pbdelay);
+      if (!pb_stepping) pb_wait(pb_frame_delay());
       if (pb_snapping) W_CameraSnap(w);
     }
 }
@@ -446,6 +495,17 @@ void
 
   if (playback == PL_PAUSE)
     playback = PL_FORWARD;
+
+  /* Choosing a speed ends real time play.  < and > start from the real
+     time delay. */
+  if (pb_realtime && key != '\0' && strchr("123456789#!@%<>", key) != NULL)
+    {
+      pb_realtime = 0;
+      pbdelay = pb_realtime_delay();
+      if (tmp_pbdelay != -1)
+	tmp_pbdelay = pbdelay;
+    }
+
   switch (key)
     {
     case 0x8:	/* step backward one frame	*/
@@ -814,6 +874,9 @@ static int readFromFile0()
       if (!pb_create_index && !pb_num_context)
           rpb_analyze(diskpos, buf);
 #endif
+
+      if (buf[0] == SP_FEATURE)
+          pb_feature((struct feature_cpacket *) buf);
 
       /* If we are reading in context packts.. */
       if (pb_num_context) {
