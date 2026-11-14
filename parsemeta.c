@@ -30,6 +30,7 @@
 #include "patchlevel.h"
 
 #include "badversion.h"
+#include "cowapi.h"
 #include "defaults.h"
 #include "newwin.h"
 
@@ -1134,6 +1135,10 @@ static void choose(int way)
 }
 
 
+#ifdef RECORDGAME
+static int recordings = 0;	/* games started with -f from the list */
+#endif
+
 static int chose(int which, unsigned char key)
 {
   struct servers *sp;
@@ -1161,9 +1166,18 @@ static int chose(int which, unsigned char key)
   sp->exitstatus = EXIT_UNKNOWN;
   fprintf(stderr, "you chose server %s port %d\n", serverName, xtrekPort);
 
+#ifdef RECORDGAME
+  /* games may run at the same time, so each records to its own file */
+  if (recordFileName != NULL)
+    recordings++;
+#endif
+
   if ((pid = fork()) == 0) {
     char *args[16];
     char scale[16];
+#ifdef RECORDGAME
+    char record[PATH_MAX];
+#endif
     int argc = 0;
 
     setpgid(0, 0);
@@ -1187,6 +1201,18 @@ static int chose(int which, unsigned char key)
       sprintf(scale, "%d", W_Scale);
     args[argc++] = "--scale";
     args[argc++] = scale;
+
+#ifdef RECORDGAME
+    /* pass on -f, the first game to the name given, the next to name.2 */
+    if (recordFileName != NULL) {
+      if (recordings == 1)
+        snprintf(record, sizeof(record), "%s", recordFileName);
+      else
+        snprintf(record, sizeof(record), "%s.%d", recordFileName, recordings);
+      args[argc++] = "-f";
+      args[argc++] = record;
+    }
+#endif
 
     args[argc++] = NULL;
 

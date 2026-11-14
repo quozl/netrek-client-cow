@@ -36,11 +36,15 @@ server sends is appended to the file, exactly as it arrived.
   4 KiB), and the file ends on a 4096-byte boundary, perhaps part way
   through a packet.
 
-**Give the server on the command line.**  With no server named (no
-`--server`, `-h` or `server:` in `.netrekrc`), the client shows the
-metaserver list.  A server chosen from that list runs in a new client
-process, which is started without `-f`.  The game is not recorded, and
-the file is left empty.
+The file is created when the game starts, and `recording to file` is
+printed on standard error.
+
+With no server named (no `--server`, `-h` or `server:` in
+`.netrekrc`), the client shows the server list.  Each game started from
+the list is played by a new process, and those games may run at the
+same time.  So each game records to its own file.  The first goes to
+the name given, and later ones to the name with `.2`, `.3`, and so on
+appended.
 
 `-f` combines with the other connection options, such as `--port`,
 `-s`, `--fast-guest` and `--scale`.
@@ -349,7 +353,6 @@ client whose `handlers[]` sizes match the protocol can read it.
   server in playback, so the client keeps running with no window, and
   <kbd>q</kbd> can no longer be pressed.  Stop it with Ctrl-C in the
   terminal.  Use <kbd>q</kbd> to quit instead of closing the window.
-* **Metaserver loses `-f`.**  See [Recording a game](#recording-a-game).
 
 ## Where it lives in the code
 
@@ -357,6 +360,7 @@ client whose `handlers[]` sizes match the protocol can read it.
 |---|---|
 | `main.c` | `-f`, `-F` and `-Fi` option parsing; calls `pbmain()` or `cowmain()`. |
 | `cowmain.c` | Opens the recording for `-f`.  `terminate()` closes it.  `applyScale()` is shared with playback. |
+| `parsemeta.c` | Passes `-f` on to games started from the server list, numbering the files. |
 | `socket.c` | `readFromServer()` writes each packet to `recordFile`.  `handlers[]` gives packet sizes.  `sock == -1` stops packets being sent in playback. |
 | `playback.c` | `pbmain()` sets up and runs the playback loop.  `pbsetspeed()` handles playback keys.  `readFromFile()` reads frames and jumps.  `pb_dopacket()` reads packets.  The index code and reverse playback (`rpb_*`) are here too. |
 | `redraw.c` | `intrupt()` calls `readFromFile()` instead of `readFromServer()` while `playback` is set. |

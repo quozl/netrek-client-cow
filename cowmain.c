@@ -153,19 +153,6 @@ int     cowmain(char *server, int port, char *name)
 
   pseudo[0] = defpasswd[0] = '\0';
 
-#ifdef RECORDGAME
-  if (recordFileName != NULL)
-    {
-      recordFile = fopen(recordFileName, "wb");
-      if (recordFile == NULL)
-	{
-	  perror(recordFileName);
-	  return 1;
-
-	}
-    }
-#endif
-
   if (logFileName != NULL)
     {
       logFile = fopen(logFileName, "a");
@@ -270,6 +257,21 @@ int     cowmain(char *server, int port, char *name)
       metainput(); /* returns on quit, may fork(2) */
       W_Deinitialize();
       exit(0);
+    }
+#endif
+
+#ifdef RECORDGAME
+  /* not opened until now, because a game chosen from the server list is
+   * played by a new process, which is given its own file to record to */
+  if (recordFileName != NULL)
+    {
+      recordFile = fopen(recordFileName, "wb");
+      if (recordFile == NULL)
+	{
+	  perror(recordFileName);
+	  return 1;
+	}
+      fprintf(stderr, "recording to %s\n", recordFileName);
     }
 #endif
 
