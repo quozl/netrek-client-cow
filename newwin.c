@@ -1398,7 +1398,10 @@ void newMotdLine(char *line)
   struct motd_line *new;
 
   if (strcmp(line, MOTDCLEARLINE) == 0) {
-    W_ClearWindow(w);
+#ifdef RECORDGAME
+    if (!playback)
+#endif
+      W_ClearWindow(w);
     ClearMotd();
     statmode = 0;
     return;
@@ -1436,7 +1439,12 @@ void newMotdLine(char *line)
 void motd_refresh()
 {
   if (motd_refresh_needed) {
-    showMotd(w, motd_offset);
+#ifdef RECORDGAME
+    /* the motd is shown in the team selection window, which is the local
+       window before entry; in playback the local window shows the game */
+    if (!playback)
+#endif
+      showMotd(w, motd_offset);
     motd_refresh_needed = 0;
   }
 }
