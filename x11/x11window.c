@@ -4003,12 +4003,22 @@ int video_mode_dotclock, video_mode_list_size;
 
 static pid_t video_mode_pid;	/* process that switched the mode */
 
+/* Whether a mode fills the screen, as the desktop's mode does when there
+ * is one monitor; the only viewport for it is then 0,0. */
+static int video_mode_fills_screen(XF86VidModeModeInfo *mode)
+{
+  return mode->hdisplay == DisplayWidth(W_Display, W_Screen) &&
+    mode->vdisplay == DisplayHeight(W_Display, W_Screen);
+}
+
 /* restore video mode to known previous mode */
 static void video_mode_off(void)
 {
   if (video_mode_current != video_mode_original &&
       getpid() == video_mode_pid) {
     XF86VidModeSwitchToMode(W_Display, W_Screen, video_mode_original);
+    if (video_mode_fills_screen(video_mode_original))
+      XF86VidModeSetViewPort(W_Display, W_Screen, 0, 0);
     video_mode_current = video_mode_original;
     XFlush(W_Display);
   }
@@ -4076,15 +4086,42 @@ static int video_mode_initialise() {
         mode->htotal == current.htotal &&
         mode->vtotal == current.vtotal &&
         mode->flags == current.flags) {
-      video_mode_original = video_mode_current = mode;
+      video_mode_current = mode;
     }
   }
 
+  /* Return to the mode the desktop is in, which fills the screen.  The
+     extension keeps its own record of the current mode, which xrandr
+     does not update, and which a client that ended in full screen mode
+     leaves wrong.  If there is no such mode, as when the screen spans
+     more than one monitor, trust the record. */
+  video_mode_original = NULL;
+  for (line=0; line < video_mode_list_size; line++) {
+    XF86VidModeModeInfo *mode = video_mode_list[line];
+    if (video_mode_fills_screen(mode) &&
+        (video_mode_original == NULL || mode == video_mode_current))
+      video_mode_original = mode;
+  }
+  if (video_mode_original == NULL)
+    video_mode_original = video_mode_current;
+
   /* do not change if the current mode was not found */
-  if (video_mode_current == NULL) {
+  if (video_mode_original == NULL) {
     fprintf(stderr, "video_mode_begin: this mode not found, "
             "cannot switch back, so not switching\n");
     return 0;
+  }
+
+  /* put a wrong record right, or a switch to the mode it records would
+     change nothing, and leave the viewport where it was */
+  if (video_mode_current != video_mode_original) {
+    fprintf(stderr, "video_mode_initialise: video mode recorded as %dx%d, "
+            "but the screen is %dx%d, so setting that\n",
+            current.hdisplay, current.vdisplay,
+            video_mode_original->hdisplay, video_mode_original->vdisplay);
+    XF86VidModeSwitchToMode(W_Display, W_Screen, video_mode_original);
+    XF86VidModeSetViewPort(W_Display, W_Screen, 0, 0);
+    video_mode_current = video_mode_original;
   }
 
   return 1;
