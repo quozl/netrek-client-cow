@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
+#include <signal.h>
 #include INC_SYS_SELECT
 #include INC_STRINGS
 #include <X11/Xlib.h>
@@ -4000,13 +4001,49 @@ XF86VidModeModeInfo **video_mode_list;
 XF86VidModeModeInfo *video_mode_current, *video_mode_original;
 int video_mode_dotclock, video_mode_list_size;
 
+static pid_t video_mode_pid;	/* process that switched the mode */
+
 /* restore video mode to known previous mode */
-static void video_mode_off()
+static void video_mode_off(void)
 {
-  if (video_mode_current != video_mode_original) {
+  if (video_mode_current != video_mode_original &&
+      getpid() == video_mode_pid) {
     XF86VidModeSwitchToMode(W_Display, W_Screen, video_mode_original);
     video_mode_current = video_mode_original;
+    XFlush(W_Display);
   }
+}
+
+/* A signal may arrive part way through an Xlib call, so using Xlib here
+ * is not safe, but the client is ending, and a display left in the wrong
+ * mode is worse.  Then end as the signal would have. */
+static void video_mode_signal(int sig)
+{
+  signal(sig, SIG_DFL);
+  video_mode_off();
+  raise(sig);
+}
+
+/* The video mode belongs to the X server, and stays as set after the
+ * client has gone.  Restore it however the client ends: on exit(), and on
+ * the signals that would end it, unless they are already handled or
+ * ignored. */
+static void video_mode_restore_on_exit(void)
+{
+  static const int sigs[] = {
+    SIGHUP, SIGINT, SIGQUIT, SIGTERM, SIGABRT, SIGSEGV, SIGBUS
+  };
+  static int done = 0;
+  struct sigaction sa;
+  unsigned int i;
+
+  if (done) return;
+  done++;
+  video_mode_pid = getpid();
+  atexit(video_mode_off);
+  for (i = 0; i < sizeof(sigs) / sizeof(sigs[0]); i++)
+    if (sigaction(sigs[i], NULL, &sa) == 0 && sa.sa_handler == SIG_DFL)
+      signal(sigs[i], video_mode_signal);
 }
 
 /* check if X server has support for changing modes */
@@ -4062,6 +4099,7 @@ static void video_mode_on()
     XF86VidModeModeInfo *mode = video_mode_list[line];
     if (mode->hdisplay == PHYS(small_screen ? 800 : 1024) &&
 	mode->vdisplay == PHYS(small_screen ? 600 : 768)) {
+      video_mode_restore_on_exit();
       XF86VidModeSwitchToMode(W_Display, W_Screen, mode);
       /*! @bug: if this is done on a non-local display, the X error
       XF86VidModeClientNotLocal occurs. */
@@ -4238,5 +4276,8 @@ void W_Deinitialize()
       XFreeGC(W_Display, colortable[i].insens_contexts[1]);
       XFreeGC(W_Display, colortable[i].contexts[BITGC]);
     }
+#ifdef FULLSCREEN
+  video_mode_off();	/* before the display closes, not at exit */
+#endif
   XCloseDisplay(W_Display);
 }

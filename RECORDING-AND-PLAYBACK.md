@@ -200,7 +200,10 @@ size (1024N x 768N), and the video mode search looks for a mode of that
 size.
 
 Quitting with <kbd>q</kbd>, or by closing the window, turns full screen
-mode off and restores the video mode.
+mode off and restores the video mode.  On X11 the video mode is also
+restored if the client ends any other way: on an error exit, on
+Ctrl-C, or on the signals HUP, QUIT, TERM, ABRT, SEGV and BUS.  Only
+`kill -9` leaves it changed.
 
 ## Indexing a recording for fast jumps
 
