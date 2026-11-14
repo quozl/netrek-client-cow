@@ -37,6 +37,7 @@
 
 #include "censor.h"
 #include "cowapi.h"
+#include "cowmain.h"
 #include "defaults.h"
 #include "enter.h"
 #include "getship.h"
@@ -153,6 +154,9 @@ int
   initDefaults(deffile);
 
   SRANDOM(getpid() * time(NULL));
+
+  if (applyScale(name))
+    return 1;
 
   newwin(display_host, name);
 

@@ -121,6 +121,22 @@ static int setScale(char *value)
   return 0;
 }
 
+/* Set W_Scale from --scale, or else the "scale" default.  Call after
+ * initDefaults() and before newwin().  Returns nonzero if the value is not
+ * valid. */
+int     applyScale(char *name)
+{
+  extern char *scaleArg;
+
+  if (setScale(scaleArg ? scaleArg : getdefault("scale")))
+    return 1;
+#if !defined(HAVE_SDL2) && !defined(HAVE_X11)
+  if (W_Scale != 1)
+    fprintf(stderr, "%s: --scale is not supported by this build\n", name);
+#endif
+  return 0;
+}
+
 int     cowmain(char *server, int port, char *name)
 {
   int     team, s_type;
@@ -233,16 +249,8 @@ int     cowmain(char *server, int port, char *name)
 	}
     }
 
-  {
-    extern char *scaleArg;
-
-    if (setScale(scaleArg ? scaleArg : getdefault("scale")))
-      return 1;
-#if !defined(HAVE_SDL2) && !defined(HAVE_X11)
-    if (W_Scale != 1)
-      fprintf(stderr, "%s: --scale is not supported by this build\n", name);
-#endif
-  }
+  if (applyScale(name))
+    return 1;
 
   if (spriteTest)
     {
