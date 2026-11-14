@@ -4057,11 +4057,11 @@ static void video_mode_on()
 {
   int line;
 
-  /* if there is a mode line for 1024x768 then use it */
+  /* if there is a mode line for 1024x768 (times scale) then use it */
   for (line=0; line < video_mode_list_size; line++) {
     XF86VidModeModeInfo *mode = video_mode_list[line];
-    if (mode->hdisplay == (small_screen ? 800 : 1024) &&
-	mode->vdisplay == (small_screen ? 600 : 768)) {
+    if (mode->hdisplay == PHYS(small_screen ? 800 : 1024) &&
+	mode->vdisplay == PHYS(small_screen ? 600 : 768)) {
       XF86VidModeSwitchToMode(W_Display, W_Screen, mode);
       /*! @bug: if this is done on a non-local display, the X error
       XF86VidModeClientNotLocal occurs. */
@@ -4139,8 +4139,8 @@ void W_FullScreenOn(W_Window window)
 #endif
   struct window *win = W_Void2Window(window);
   XResizeWindow(W_Display, win->window,
-                small_screen ? 800 : 1024,
-                small_screen ? 600 : 768);
+                PHYS(small_screen ? 800 : 1024),
+                PHYS(small_screen ? 600 : 768));
   XMoveWindow(W_Display, win->window, 0, 0);
   video_mode_on();
   view_port_warp(window);
