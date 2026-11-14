@@ -23,6 +23,8 @@ static int initialised = 0;
 #define MAXFRAMEFILENAMESIZE 80
 
 void camera_init(Display *arg_disp, Window arg_window) {
+  XWindowAttributes wa;
+
   if (initialised) return;
   disp = arg_disp;
   tw = arg_window;
@@ -41,8 +43,15 @@ void camera_init(Display *arg_disp, Window arg_window) {
 
   rx = 0;
   ry = 0;
-  rdx = TWINSIDE;	/* restrict to tactical */
-  rdy = TWINSIDE;
+  /* restrict to tactical, at its size on screen, which is a multiple of
+     TWINSIDE when the display is scaled */
+  if (XGetWindowAttributes(disp, tw, &wa)) {
+    rdx = wa.width;
+    rdy = wa.height;
+  } else {
+    rdx = TWINSIDE;
+    rdy = TWINSIDE;
+  }
   imlib_context_set_drawable(tw);
 
   initialised++;
