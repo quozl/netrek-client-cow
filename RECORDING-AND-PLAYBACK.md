@@ -111,8 +111,7 @@ frames a second.  Reverse play keeps the rate last read.  Servers from
 before update rates could be changed sent no report, and their
 recordings play at 5 frames a second, the rate of that time.
 
-Pressing a speed key leaves real time; only restarting playback returns
-to it.  The keys set the interval from the start of one frame to the
+Pressing a speed key leaves real time, and <kbd>t</kbd> returns to it.  The keys set the interval from the start of one frame to the
 start of the next, so the time taken to draw a frame is part of the
 interval.  A display too slow to draw a frame within the interval falls
 behind.
@@ -131,6 +130,7 @@ one of these keys, playback sees the remapped character.
 | <kbd>Backspace</kbd> | Step back one frame, then pause. |
 | <kbd>)</kbd> | Play forward. |
 | <kbd>(</kbd> | Play in reverse at the current speed. |
+| <kbd>t</kbd> | Play in real time, at the update rate of the recording.  This is the speed playback starts at. |
 | <kbd>1</kbd> ... <kbd>8</kbd> | Frame interval 800, 400, 200, 100, 50, 25, 12.5, 6.25 ms. |
 | <kbd>9</kbd> <kbd>!</kbd> <kbd>@</kbd> <kbd>#</kbd> <kbd>%</kbd> | No interval: as fast as possible. |
 | <kbd><</kbd> | Halve the interval (faster).  In real time, starts from the real time interval. |
@@ -149,8 +149,9 @@ one of these keys, playback sees the remapped character.
 
 Every other key is ignored.
 
-While paused, the speed keys (<kbd>1</kbd>–<kbd>9</kbd>, <kbd>!</kbd>
-<kbd>@</kbd> <kbd>#</kbd> <kbd>%</kbd>, <kbd><</kbd>, <kbd>></kbd>),
+While paused, the speed keys (<kbd>t</kbd>, <kbd>1</kbd>–<kbd>9</kbd>,
+<kbd>!</kbd> <kbd>@</kbd> <kbd>#</kbd> <kbd>%</kbd>, <kbd><</kbd>,
+<kbd>></kbd>),
 <kbd>s</kbd>, and <kbd>J</kbd> outside a jump also resume forward play.
 A jump can only be finished by a non-digit key that playback accepts;
 <kbd>Return</kbd> is the natural one.  Cancelling a jump with

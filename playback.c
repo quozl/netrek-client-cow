@@ -529,6 +529,9 @@ void
     case '0':
       playback = PL_PAUSE;
       break;
+    case 't':	/* back to real time */
+      pb_realtime = 1;
+      break;
     case '1':
       tmp_pbdelay = pbdelay = 800000;
       break;

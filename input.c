@@ -1041,6 +1041,7 @@ static void keyaction(W_Event * data)
         case 'j':
         case 'J':
         case 's':
+        case 't':
 	  pbsetspeed(key);
 	  return;
 	  break;
