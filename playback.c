@@ -345,8 +345,13 @@ int
 #endif
 
   i = setjmp(env);				 /* Reentry point of game */
-  if (i >= RETURNBASE)
-    return (i - RETURNBASE);			 /* Terminate with retcode */
+  if (i >= RETURNBASE) {			 /* Terminate with retcode */
+    W_FullScreenOff(baseWin);
+    W_Flush();
+    W_DestroyWindow(baseWin);
+    W_Deinitialize();
+    return (i - RETURNBASE);
+  }
 
 #if defined(SOUND)
 #if defined(sgi)

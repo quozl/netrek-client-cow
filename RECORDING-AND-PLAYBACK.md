@@ -199,6 +199,9 @@ not available here."  With `--scale N`, the window keeps its scaled
 size (1024N x 768N), and the video mode search looks for a mode of that
 size.
 
+Quitting with <kbd>q</kbd>, or by closing the window, turns full screen
+mode off and restores the video mode.
+
 ## Indexing a recording for fast jumps
 
 Jumping without an index replays the file from the start up to the
