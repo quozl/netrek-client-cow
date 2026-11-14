@@ -874,6 +874,11 @@ int process_event(void)
 
 	case W_EV_CLOSED:
 	  if (data.Window == baseWin) {
+#ifdef RECORDGAME
+	    /* no server to ask, so quit now, as for the q key */
+	    if (playback)
+	      terminate(0);
+#endif
 	    fprintf(stderr, "you quit, by closing the play window in play\n");
 	    fastQuit = 1;
 	    sendQuitReq();

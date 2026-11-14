@@ -135,7 +135,7 @@ one of these keys, playback sees the remapped character.
 | <kbd>"</kbd> | Toggle full screen mode. |
 | <kbd>i</kbd> <kbd>I</kbd> | Show information about the object under the pointer. |
 | <kbd>?</kbd> | Toggle between the single review window and separate message windows. |
-| <kbd>q</kbd> <kbd>Q</kbd> | Quit immediately. |
+| <kbd>q</kbd> <kbd>Q</kbd> | Quit immediately.  Closing the window also quits. |
 
 Every other key is ignored.
 
@@ -324,14 +324,6 @@ against practice robots, at 25 updates per second:
 
 A recording is tied to the wire format, not to a particular build.  Any
 client whose `handlers[]` sizes match the protocol can read it.
-
-## Known issues
-
-* **Closing the window does not quit.**  On X11 the window is hidden,
-  and the close event sends a quit request to a server.  There is no
-  server in playback, so the client keeps running with no window, and
-  <kbd>q</kbd> can no longer be pressed.  Stop it with Ctrl-C in the
-  terminal.  Use <kbd>q</kbd> to quit instead of closing the window.
 
 ## Where it lives in the code
 
