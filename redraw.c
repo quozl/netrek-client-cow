@@ -137,6 +137,13 @@ void redraw(void) {
 	map();
 	W_FlushWindow(mapw);
 
+#ifdef RECORDGAME
+	/* in playback there is no server to ask for fewer updates, and the
+	 * measured latency includes the delay between frames */
+	if (playback)
+		return;
+#endif
+
 	/* automatic step down in response to display lag */
         if (visual_l > 40000 && client_ups >= 25) {
 	  fprintf(stderr, "redraw: visual latency %lu us exceeds %d ups, drop to 10 ups\n", visual_l, client_ups);
