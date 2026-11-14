@@ -10,6 +10,7 @@ cflags.c
 *.o
 mkcflags
 netrek-client-cow
+vidmode-reset
 config.h
 config.log
 config.status

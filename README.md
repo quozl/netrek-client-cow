@@ -113,6 +113,19 @@ Try lowering the updates per second, either;
 
 Some displays cannot handle the resolution.  Press <kbd>"</kbd> again to turn off fullscreen mode.
 
+### Display left shifted, or fullscreen no longer changes resolution
+
+If the game is killed while in fullscreen mode, the display is left at 1024x768.  Setting the resolution again with `xrandr` fixes the picture, but the X server keeps its own record of the video mode and viewport, which `xrandr` does not update.  The picture may stay shifted up and to the left, and <kbd>"</kbd> may no longer change the resolution.
+
+`vidmode-reset` puts that record back to match the screen.  Build and run it on the machine the display is attached to, as the X server refuses video mode changes from other machines:
+
+```sh
+cc -o vidmode-reset vidmode-reset.c -lX11 -lXxf86vm
+./vidmode-reset
+```
+
+`./vidmode-reset -n` shows the state without changing it.
+
 ### Large displays
 
 `--scale N` (1 to 8) or `--scale auto` makes the whole game window N times larger.  The game layout is unchanged: text and ships are magnified, so the game looks the same, only bigger.  `auto` picks the largest whole multiple of 1024x768 that fits the display.  The scale is passed to a server started from the server list.

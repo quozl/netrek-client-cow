@@ -132,6 +132,7 @@ util.c
 util.h
 usleep.c
 version.h
+vidmode-reset.c
 war.c
 warning.c
 warning.h
