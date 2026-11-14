@@ -560,10 +560,10 @@ void
 void
         pblockplanet(int pl)
 {
-   me = &dummyme;
+   /* view from the dummy player, not from a player locked on with l */
+   me = displayme = &dummyme;
    displayme->p_x = planets[pl].pl_x;
    displayme->p_y = planets[pl].pl_y;
-   displayme = me;
 }
 
 int

@@ -130,7 +130,7 @@ one of these keys, playback sees the remapped character.
 | <kbd>J</kbd> | While typing a jump, cancel it. |
 | <kbd>=</kbd> | Print the current frame number on standard output. |
 | <kbd>l</kbd> | Lock the view onto the player nearest the pointer (tactical or galactic window). |
-| <kbd>;</kbd> | Move the view to the planet nearest the pointer.  See [Known issues](#known-issues). |
+| <kbd>;</kbd> | Move the view to the planet nearest the pointer, ending any lock made with <kbd>l</kbd>. |
 | <kbd>s</kbd> | Toggle snapshots: write the tactical window to `netrek-000.png`, `netrek-001.png`, ... |
 | <kbd>"</kbd> | Toggle full screen mode. |
 | <kbd>i</kbd> <kbd>I</kbd> | Show information about the object under the pointer. |
@@ -338,13 +338,6 @@ client whose `handlers[]` sizes match the protocol can read it.
 
 ## Known issues
 
-* **`;` straight after `l` goes to the wrong place.**  `pblockplanet()`
-  writes the planet's coordinates into the view object before switching
-  the view to the dummy viewpoint.  When the view is locked on a player,
-  that player is drawn at the planet until the next update for them.
-  The view goes to wherever the dummy viewpoint was last, which at first
-  is the centre of the galaxy.  Press <kbd>;</kbd> a second time to
-  reach the planet.
 * **Snapshot alpha.**  Snapshot PNGs have an all-zero alpha channel (see
   [Snapshots](#snapshots)).
 * **Closing the window does not quit.**  On X11 the window is hidden,
