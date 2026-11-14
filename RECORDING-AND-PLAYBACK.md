@@ -196,9 +196,10 @@ scale 1, and 1000x1000 at `--scale 2`.
 <kbd>"</kbd> works in playback as it does in a game.  On X11 it needs
 the XFree86-VidMode extension, unless `FullScreen: on` is set in
 `.netrekrc`.  Without either, the warning line shows "Full screen mode
-not available here."  With `--scale N`, the window keeps its scaled
-size (1024N x 768N), and the video mode search looks for a mode of that
-size.
+not available here."  It shows that too when the X server refuses video
+mode changes from the client, as it does when the display is forwarded
+by ssh.  With `--scale N`, the window keeps its scaled size (1024N x
+768N), and the video mode search looks for a mode of that size.
 
 Quitting with <kbd>q</kbd>, or by closing the window, turns full screen
 mode off and restores the video mode.  On X11 the video mode is also

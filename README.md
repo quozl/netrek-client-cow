@@ -113,6 +113,10 @@ Try lowering the updates per second, either;
 
 Some displays cannot handle the resolution.  Press <kbd>"</kbd> again to turn off fullscreen mode.
 
+### Fullscreen mode not available over ssh
+
+The X server only allows video mode changes from programs on its own machine.  When the display is forwarded by ssh, <kbd>"</kbd> shows "Full screen mode not available here."
+
 ### Display left shifted, or fullscreen no longer changes resolution
 
 If the game is killed while in fullscreen mode, the display is left at 1024x768.  Setting the resolution again with `xrandr` fixes the picture, but the X server keeps its own record of the video mode and viewport, which `xrandr` does not update.  The picture may stay shifted up and to the left, and in older versions of the game <kbd>"</kbd> no longer changes the resolution.

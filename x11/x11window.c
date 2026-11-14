@@ -4056,17 +4056,58 @@ static void video_mode_restore_on_exit(void)
       signal(sigs[i], video_mode_signal);
 }
 
-/* check if X server has support for changing modes */
-static int video_mode_initialise() {
-  int major, minor;
-  if (!XF86VidModeQueryVersion(W_Display, &major, &minor)) {
-    fprintf(stderr, "video_mode_initialise: XFree86-VidMode X extension absent\n");
+static int video_mode_refused;	/* the X server refuses our changes */
+static int video_mode_error_base;
+static XErrorHandler video_mode_old_handler;
+
+static int video_mode_probe_error(Display *display, XErrorEvent *e)
+{
+  if (e->error_code == video_mode_error_base + XF86VidModeClientNotLocal) {
+    video_mode_refused = 1;
     return 0;
   }
+  return video_mode_old_handler ? video_mode_old_handler(display, e) : 0;
+}
 
-  static int done = 0;
-  if (done) return 1;
-  done++;
+/* The X server refuses video mode changes from a client on another
+ * machine, as when the display is forwarded by ssh, and the error would
+ * end the client.  Find out first, by moving the viewport to where it
+ * already is. */
+static int video_mode_allowed(void)
+{
+  int event_base, x, y;
+
+  if (!XF86VidModeQueryExtension(W_Display, &event_base,
+                                 &video_mode_error_base) ||
+      !XF86VidModeGetViewPort(W_Display, W_Screen, &x, &y))
+    return 0;
+  XSync(W_Display, False);
+  video_mode_old_handler = XSetErrorHandler(video_mode_probe_error);
+  XF86VidModeSetViewPort(W_Display, W_Screen, x, y);
+  XSync(W_Display, False);
+  XSetErrorHandler(video_mode_old_handler);
+  return !video_mode_refused;
+}
+
+/* check if X server has support for changing modes, once */
+static int video_mode_initialise() {
+  static int result = -1;
+  int major, minor;
+
+  if (result != -1) return result;
+  result = 0;
+
+  if (!XF86VidModeQueryVersion(W_Display, &major, &minor)) {
+    fprintf(stderr, "video_mode_initialise: XFree86-VidMode X extension absent\n");
+    return result;
+  }
+
+  if (!video_mode_allowed()) {
+    fprintf(stderr, "video_mode_initialise: the X server refuses video "
+            "mode changes from here, as when the display is forwarded "
+            "by ssh\n");
+    return result;
+  }
 
   int line;
   XF86VidModeModeLine current;
@@ -4109,7 +4150,7 @@ static int video_mode_initialise() {
   if (video_mode_original == NULL) {
     fprintf(stderr, "video_mode_begin: this mode not found, "
             "cannot switch back, so not switching\n");
-    return 0;
+    return result;
   }
 
   /* put a wrong record right, or a switch to the mode it records would
@@ -4124,7 +4165,7 @@ static int video_mode_initialise() {
     video_mode_current = video_mode_original;
   }
 
-  return 1;
+  return result = 1;
 }
 
 static void video_mode_on()
@@ -4138,8 +4179,6 @@ static void video_mode_on()
 	mode->vdisplay == PHYS(small_screen ? 600 : 768)) {
       video_mode_restore_on_exit();
       XF86VidModeSwitchToMode(W_Display, W_Screen, mode);
-      /*! @bug: if this is done on a non-local display, the X error
-      XF86VidModeClientNotLocal occurs. */
       video_mode_current = mode;
       return;
     }
@@ -4260,11 +4299,11 @@ int W_FullScreenToggle(W_Window window) {
     full_screen_enabled = 0;
     W_FullScreenOff(window);
   } else {
-    if (!full_screen_default) {
-      if (!video_mode_initialise()) {
-        return FULLSCREEN_FAILED;
-      }
-    }
+    /* without video modes, only the FullScreen default allows full
+       screen, and not if the X server refuses our changes */
+    if (!video_mode_initialise() &&
+        (video_mode_refused || !full_screen_default))
+      return FULLSCREEN_FAILED;
     full_screen_enabled++;
     W_FullScreenOn(window);
   }
