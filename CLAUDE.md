@@ -1,177 +1,261 @@
-# CLAUDE.md
+# CLAUDE.md — Netrek Client COW
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for AI assistants working with the maintainer on this repository:
+how the maintainer works, rules for the project, and things about the code
+that are not obvious from reading it.  This file is not listed in
+`manifest`, so it is not in the release tarball.
+
+## Quick reference
+
+| Item | Value |
+|---|---|
+| Maintainer's backend | X11, in `x11/` |
+| Other backends | SDL2 in `sdl2/` (contributed, beta), Win32 in `win32/` |
+| Default build | `./configure` selects `--with-backend=x11` |
+| Program flow | `main()` → `cowmain()` → `input()`; playback is `pbmain()` |
+| Netrek server port | 2592 |
+| Release process | `README.releasing`; `make dist` packs the files listed in `manifest` |
+| Recording and playback | `RECORDING-AND-PLAYBACK.md` |
+
+## How the maintainer works
+
+- Commit only when asked.  The maintainer reviews each change, and play
+  tests it, before saying "reviewed, commit this" or similar.  Until then,
+  leave work uncommitted.
+- Commit on `master`.  Do not create branches.  The history has no merge
+  commits, and releases are built from `master`.
+- One commit per fix.  Each commit builds and works on its own, because the
+  maintainer reviews them one at a time in gitk.  When a fix comes with a
+  new or changed test, commit the test first, separately, which helps
+  with bisecting.
+- Update the documentation a change affects in the same commit.
+- Commit messages have a short subject, optionally prefixed with the file or
+  area, as in `x11window: ...`.  The body says what was wrong and how it
+  showed, then what the change does.  Wrap at 72 columns.  End with
+  `Signed-off-by: James Cameron <quozl@netrek.org>`, then a
+  `Co-Authored-By:` line naming the model that actually did the work.
+- Author and committer identity come from `GIT_AUTHOR_*` and
+  `GIT_COMMITTER_*` in the environment.  Do not change git config, and do
+  not pass `--author`.
+- Do not push.  The maintainer pushes, sometimes from other systems, so
+  `origin` can move between sessions.  Fetch before starting and before
+  committing.  Rebase unpushed work onto it when asked.
+- Ask before installing packages, and name them.  Add any new build
+  dependency to the documentation.
+- Say what was tested, how, and what could not be tested.  The maintainer
+  play tests on real displays and reports back.
+- Ask before changing anything outside the repository, such as the
+  maintainer's display or a running server.
+- When asked to pause, stop after the step in hand.
+
+## Project rules
+
+- Do not change the netrek network protocol.
+- Treat everything from a server, a metaserver or a recording as hostile.
+  Check every index, count and size taken from a packet before using it,
+  as `readFromServer()` and the packet handlers do (see the fixes for
+  CVE-2026-121968 and CVE-2026-121969).  Server packet validation, once
+  under `#ifdef CORRUPTED_PACKETS`, is unconditional; keep it that way.
+- Work on the X11 backend unless asked otherwise.  The SDL2 backend came
+  from merged patches; keep it building, but do not make it the default.
+  Say when a change to `Wlib.h` behaviour is made in only one backend.
+- Add new files that belong in a release to `manifest`.  `CLAUDE.md` and
+  `sdl2-theory-of-operation.md` were contributed, and are deliberately left
+  out.
+- Releases are built on Ubuntu 24.04.  Keep the build working, and free of
+  warnings, there and with newer GCC.
 
 ## Build
 
 ```sh
+sudo apt install libx11-dev libxt-dev libxxf86vm-dev libxrender-dev \
+    libimlib2-dev libsdl-mixer1.2-dev libsdl1.2-dev
 sh autogen.sh
 ./configure
 make
 ```
 
-After pulling changes that touch `configure.ac` or `system.mk.in`, re-run `autogen.sh` and `./configure` before `make`.
+After pulling changes that touch `configure.ac` or `system.mk.in`, run
+`sh autogen.sh` and `./configure` again before `make`.
 
-`./configure` defaults to `--with-backend=x11`. Pass `--with-backend=sdl2` to build the SDL2 backend, or `--with-backend=auto` to select SDL2 if all its dev packages are present and fall back to X11 otherwise. The SDL2 backend is still in beta; prefer X11 for production use.
-
-To rebuild after changing `configure.ac`:
 ```sh
-autoconf
-./configure
-make
-```
-
-Run a single object recompile (no autoconf needed):
-```sh
-make -f system.mk foo.o
-```
-
-Install after build:
-```sh
+make -f system.mk foo.o   # recompile one object
 make install
+make clean                # removes .o and the binary
+make reallyclean          # also removes config.h, system.mk, configure outputs
 ```
 
-Clean:
-```sh
-make clean       # removes .o and binary
-make reallyclean # also removes config.h, system.mk, configure outputs
-```
+`./configure --with-backend=sdl2` builds the SDL2 backend, and
+`--with-backend=auto` picks SDL2 if its development packages are present,
+otherwise X11.  See [SDL2 backend](#sdl2-backend-contributed).
 
-### SDL2 build (macOS / any SDL2 platform)
+Standalone programs are not built by `make`; each has its compile command
+in a comment at the top, as `mkkey.c` and `vidmode-reset.c` do.  The
+`spike/` directory holds proofs of concept, also built by hand.
 
-Install dependencies via Homebrew:
+## Testing
 
-```sh
-brew install sdl2 sdl2_image sdl2_ttf sdl2_mixer
-```
-
-Then build with the SDL2 backend:
-
-```sh
-sh autogen.sh
-./configure --with-backend=sdl2
-make
-```
-
-### X11 build (Linux)
+The unit tests in `tests/` cover only the SDL2 backend, using SDL2's dummy
+video and audio drivers.  All 7 suites must pass:
 
 ```sh
-sudo apt install libx11-dev libxt-dev libxxf86vm-dev \
-    libimlib2-dev \
-    libsdl-mixer1.2-dev libsdl1.2-dev
-sh autogen.sh
-./configure --with-backend=x11
-make
+cd tests && make check
 ```
 
-### macOS app bundle
-
-Build a self-contained `Netrek.app` that can be launched by double-clicking:
+They do not exercise X11.  Test X11 changes by running the client under
+Xvfb, driving it with xdotool, and taking screenshots with `import`:
 
 ```sh
-brew install dylibbundler   # needed to embed SDL2 dylibs
-make bundle                  # builds Netrek.app in project root
-open Netrek.app
+Xvfb :99 -screen 0 2048x1536x24 &
+DISPLAY=:99 ./netrek-client-cow --sprite-test
 ```
 
-Without `dylibbundler` the bundle still runs on the build machine (since SDL2 is available via Homebrew) but won't run on machines without SDL2 installed.
+- `--sprite-test` shows the main window and animates every pixmap, with
+  no server.
+- Playback of a recording exercises drawing, keys and most packet handlers
+  with no server: `./netrek-client-cow -F game.rec`.  Record one with
+  `-f game.rec --server HOST`.
+- For live tests, ask the maintainer which server to use.  Do not connect
+  to the public servers in the server list, unless an operational task in
+  hand needs it; then say plainly that you are connecting, and to which.
+- Xvfb has no XFree86-VidMode extension.  To test full screen mode,
+  preload (`LD_PRELOAD`) a small shim that provides the `XF86VidMode*`
+  calls and logs them.
+- Run the client from the repository directory, so that it finds
+  `pixmaps/`.
 
-The bundle layout:
-- `Contents/MacOS/Netrek` — wrapper shell script (sets CWD → Resources before launching the binary)
-- `Contents/MacOS/netrek-client-cow` — actual game binary
-- `Contents/Frameworks/` — embedded SDL2/SDL2_image/SDL2_ttf/SDL2_mixer dylibs (added by dylibbundler)
-- `Contents/Resources/pixmaps/` — ship/planet images
-- `Contents/Resources/sdl2/fonts/` — bundled monospace font
-- `macos/Info.plist` — bundle metadata template
+Pitfalls:
 
-### Tests
-
-Unit tests use the Unity framework with SDL2's headless dummy driver. No display required.
-
-```sh
-cd tests
-make check
-```
-
-To run a single test binary:
-
-```sh
-cd tests
-make test_drawing
-SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ../test_drawing   # from project root (font path)
-```
-
-All 6 test suites must pass: `test_event_pipe`, `test_event_translation`, `test_drawing`, `test_window_mgmt`, `test_sprite`, `test_text`.
-
-The `spike/` directory contains standalone proof-of-concept programs (SDL sound, SDL mixer) that are built manually, not by the main Makefile.
+- `pgrep -f` and `pkill -f` also match the shell running them when the
+  pattern is in its own command line, and so can kill it.  Match on the
+  process name, with `pgrep -x`, instead.
+- A background job started by a non-interactive shell ignores SIGINT and
+  SIGQUIT.  Start it with `env --default-signal=INT,QUIT` to test how the
+  client handles them.
 
 ## Architecture
 
 ### The Wlib abstraction layer
 
-Every platform port implements the same ~50 windowing functions declared in `Wlib.h`. All game logic calls only `W_*` functions — it never touches X11, Win32, or any platform API directly. `Wlib.h` defines:
+Every platform backend implements the same ~50 windowing functions
+declared in `Wlib.h`.  Game logic calls only `W_*` functions, never X11,
+Win32 or SDL2 directly.
 
-- Window lifecycle: `W_Initialize`, `W_MakeWindow`, `W_MakeTextWindow`, `W_MakeScrollingWindow`, `W_MakeMenu`, `W_DestroyWindow`, `W_MapWindow`, `W_UnmapWindow`, `W_Deinitialize`
-- Drawing: `W_WriteText`, `W_WriteBitmap`, `W_OverlayBitmap`, `W_MakeLine`, `W_MakePhaserLine`, `W_MakeTractLine`, `W_WriteCircle`, `W_WriteTriangle`, `W_FillArea`, `W_ClearArea`, `W_ClearWindow`
-- Events: `W_NextEvent`, `W_EventsPending`, `W_EventsQueued`, `W_SpNextEvent` — events are typed as `W_EV_EXPOSE`, `W_EV_KEY`, `W_EV_BUTTON`, `W_EV_CLOSED`
-- Fonts: `W_BigFont`, `W_RegularFont`, `W_HighlightFont`, `W_UnderlineFont` (global `W_Font` handles)
-- Colors: `W_White`, `W_Black`, `W_Red`, `W_Green`, `W_Yellow`, `W_Cyan`, `W_Grey` (global `W_Color` handles)
-- Icons/sprites: `W_StoreBitmap`
-- Misc: `W_Beep`, `W_Flush`, `W_Socket`, `W_Mono`, `W_FullScreenToggle`
+- Window lifecycle: `W_Initialize`, `W_MakeWindow`, `W_MakeTextWindow`,
+  `W_MakeScrollingWindow`, `W_MakeMenu`, `W_DestroyWindow`, `W_MapWindow`,
+  `W_UnmapWindow`, `W_Deinitialize`
+- Drawing: `W_WriteText`, `W_WriteBitmap`, `W_OverlayBitmap`,
+  `W_MakeLine`, `W_MakePhaserLine`, `W_MakeTractLine`, `W_WriteCircle`,
+  `W_WriteTriangle`, `W_FillArea`, `W_ClearArea`, `W_ClearWindow`
+- Events: `W_NextEvent`, `W_EventsPending`, `W_EventsQueued`,
+  `W_SpNextEvent`, typed `W_EV_EXPOSE`, `W_EV_KEY`, `W_EV_BUTTON`,
+  `W_EV_CLOSED`
+- Fonts: `W_BigFont`, `W_RegularFont`, `W_HighlightFont`, `W_UnderlineFont`
+- Colors: `W_White`, `W_Black`, `W_Red`, `W_Green`, `W_Yellow`, `W_Cyan`,
+  `W_Grey`
+- Misc: `W_StoreBitmap`, `W_Beep`, `W_Flush`, `W_Socket`, `W_Mono`,
+  `W_FullScreenToggle`
 
-`W_Window`, `W_Icon`, `W_Font`, and `W_Color` are all `typedef char *` or `typedef int` — opaque handles cast from internal structs.
+`W_Window`, `W_Icon`, `W_Font` and `W_Color` are opaque handles, `char *`
+or `int`, cast from each backend's own structures.
 
-### Platform backends
+| Files | Backend |
+|---|---|
+| `x11/x11window.c`, `x11/x11sprite.c`, `x11/audio.c`, `camera.c` | X11 |
+| `sdl2/sdl2window.c`, `sdl2/sdl2sprite.c` | SDL2 |
+| `win32/mswindow.c`, `win32/winsprite.c`, `win32/winsndlib.c` | Win32 |
 
-| File | Platform | Notes |
-|---|---|---|
-| `x11/x11window.c` + `x11/x11sprite.c` + `x11/audio.c` | X11/Linux | |
-| `win32/mswindow.c` + `win32/winsprite.c` + `win32/winsndlib.c` | Windows | |
-| `sdl2/sdl2window.c` + `sdl2/sdl2sprite.c` | SDL2 (macOS/Linux/Windows) | SDL2_ttf for fonts, SDL2_image for sprites |
-
-The build system selects backends via `system.mk.in`. Each backend is gated by an `@NO<BACKEND>@` substitution that resolves to `#` (commenting out the object list) when that backend is inactive. `configure --with-backend=sdl2|x11|auto` controls which is selected.
-
-### Game loop
-
-`main()` → `cowmain()` (in `cowmain.c`) → `newwin()` (calls `W_Initialize`) → `input()`.
-
-`input()` in `input.c` is the main event loop: it calls `W_NextEvent` / `W_SpNextEvent` in a `select()`-based loop that multiplexes `W_Socket()` with the game server socket. The SDL2 backend implements `W_Socket()` using a self-pipe: `W_Initialize()` creates a `pipe()`, `W_Socket()` returns the read end, and `W_EventsQueuedCk()` writes a byte to the write end when SDL events are pending — keeping `input.c`'s select loop unchanged.
-
-### Sound
-
-`sound.c` uses SDL_mixer (`#ifdef HAVE_SDL`). This is already cross-platform. Audio initialization happens in `cowmain.c` via `Init_Sound()`. The `audio.c` / `audio.h` files implement a legacy fork-based background sound system (Linux `/dev/dsp`) and are compiled only on X11 builds.
-
-### Image loading
-
-`x11window.c` uses Imlib2 for PNG pixmap loading (`W_GetPixmaps`, `W_ReadImage`, `W_DrawImage`). An SDL2 port should replace these calls with SDL2_image (`IMG_Load`).
+`system.mk.in` selects the backend.  Each backend's object list is gated by
+an `@NO<BACKEND>@` substitution, which is `#` (commenting it out) when the
+backend is not chosen.
 
 ### Build system flow
 
-`configure.ac` → autoconf → `configure` script → writes `config.h` + `system.mk` (from `system.mk.in`). The top-level `Makefile` is a thin shim that calls `make -f system.mk`. All real build rules are in `system.mk`.
+`configure.ac` → autoconf → `configure`, which writes `config.h` and
+`system.mk` (from `system.mk.in`).  The top level `Makefile` is a thin shim
+that runs `make -f system.mk`; all real build rules are in `system.mk`.
+
+### Game loop
+
+`main()` → `cowmain()` (`cowmain.c`) → `newwin()` (calls `W_Initialize`)
+→ `input()`.  `input()` in `input.c` is the main event loop: a
+`select()` on `W_Socket()` and the server sockets, then `W_NextEvent` or
+`W_SpNextEvent`.
+
+Playback (`-F`) runs `pbmain()` in `playback.c` instead, reading packets
+from the recording.  `playback` is non-zero, and `sock` is -1, so nothing
+is sent to a server.
+
+### X11 backend
+
+- Scaling: `--scale N` or the `scale` default sets `W_Scale`, which
+  `x11_resolve_scale()` turns into `x11_scale`.  Above 1, each window draws
+  into a buffer of its logical size, and XRender composites it to the
+  window N times larger.  `PHYS()` and `LOGICAL()` convert between the two,
+  and event coordinates are converted to logical in `W_SpNextEvent()`.
+- Full screen mode (`"`) switches the video mode with the XFree86-VidMode
+  extension, to 1024x768 times the scale.  The mode belongs to the X
+  server and outlives the client, so it is restored however the client
+  ends, including on signals.  `video_mode_initialise()` also deals with an
+  X server that refuses mode changes from another machine, as when the
+  display is forwarded by ssh, and with a stale record of the current mode
+  left behind after xrandr.  `vidmode-reset.c` repairs a display left
+  wrong.
+- Imlib2 loads the PNG pixmaps (`W_GetPixmaps`, `W_ReadImage`,
+  `W_DrawImage`) and writes snapshots of the tactical window (`camera.c`).
+
+### Sound
+
+`sound.c` uses SDL_mixer (`#ifdef HAVE_SDL`), initialised by
+`Init_Sound()` from `cowmain.c`.  `x11/audio.c` and `audio.h` are an older
+fork-based sound player, compiled only in X11 builds.
 
 ### Key data structures
 
-- `struct.h` — game entities: `struct player`, `struct planet`, `struct torp`, `struct ship`
-- `data.h` / `data.c` — global game state (declared extern in `data.h`, defined in `data.c`)
-- `packets.h` — wire protocol packet structs (shared with server)
-- `defs.h` — game constants (galaxy size, speeds, distances, window sizes)
+- `struct.h`: game entities, `struct player`, `struct planet`,
+  `struct torp`, `struct ship`
+- `data.h` and `data.c`: global game state
+- `packets.h`: wire protocol packet structures, shared with the server
+- `defs.h`: game constants, such as galaxy size, speeds and window sizes
 
 ### Window naming
 
-The main windows are global `W_Window` variables in `data.c`:
-- `w` — tactical (local) window
-- `mapw` — galactic (strategic) window
-- `baseWin` — root/parent window
-- `tstatw`, `statwin`, `messagew`, `phaserWindow`, etc.
+The main windows are global `W_Window` variables in `data.c`: `w` is the
+tactical (local) window, `mapw` the galactic window, and `baseWin` the
+parent of both.  Others include `tstatw`, `statwin`, `messagew` and
+`phaserWindow`.  Before entering the game, `w` is also the team selection
+window, where the server's message of the day is shown.
 
-### SDL2 backend internals
+### SDL2 backend (contributed)
 
-`sdl2window.c` implements all ~50 `Wlib.h` functions. Key design points:
+The SDL2 backend is in beta.  `sdl2-theory-of-operation.md` describes it in
+detail.  In brief:
 
-- **One SDL_Window, texture-per-W_Window**: each `W_Window` is an `SDL_TEXTUREACCESS_TARGET` texture; `W_Flush()` composites all mapped windows onto the master renderer.
-- **Font rendering**: SDL_ttf with a glyph atlas (pre-rendered printable ASCII per color/font). Font loaded from `fonts/DejaVuSansMono.ttf` with fallbacks to system fonts.
-- **W_Color / W_Font handles**: `W_White=0`, `W_Black=1`, etc.; `W_BigFont`, `W_RegularFont`, etc. are `(W_Font)&_fi0`, cast from static ints.
-- **sdl2/sdl2window.h**: defines `struct sdl2_window`, `struct sdl2_icon`, `struct sdl2_font`, glyph/scroll/menu types, and `SDL2_NCOLORS`/`SDL2_NFONTS` constants.
-- **sdl2/sdl2sprite.c**: loads PNG sprite sheets via SDL2_image; `nviews = height/width` frames per sheet; `struct sdl2_sprite` stores the target `struct sdl2_window*` set at load time by `W_StoreBitmap`.
-- **Sound**: `sound.c` maps `HAVE_SDL2 → HAVE_SDL` internally to reuse all existing `#if defined(HAVE_SDL)` guards, then diverges only at `Init_Sound()` for SDL2_mixer's 44100Hz stereo init.
-- **Unit test hook**: `#ifdef UNIT_TEST int sdl2_test_translate(SDL_Event *, W_Event *)` bypasses the SDL queue for mouse button tests (SDL dummy driver filters these on macOS).
+- One SDL window; each `W_Window` is an `SDL_TEXTUREACCESS_TARGET`
+  texture, and `W_Flush()` composites the mapped ones.
+- `W_Socket()` returns the read end of a self-pipe, written by
+  `W_EventsQueuedCk()` when SDL events are pending, so that the
+  `select()` in `input()` works unchanged.
+- Text is drawn by SDL2_ttf from a glyph atlas, using
+  `fonts/DejaVuSansMono.ttf` or a system font.
+- `sound.c` maps `HAVE_SDL2` to `HAVE_SDL`, and differs only in
+  `Init_Sound()`.
+- `sdl2_test_translate()`, under `#ifdef UNIT_TEST`, lets the unit tests
+  inject mouse button events, which the dummy driver filters on macOS.
+
+To build it, and the macOS app bundle:
+
+```sh
+brew install sdl2 sdl2_image sdl2_ttf sdl2_mixer dylibbundler   # macOS
+sh autogen.sh
+./configure --with-backend=sdl2
+make
+make bundle      # macOS: builds Netrek.app
+```
+
+To run one unit test, from the project root so that the font is found:
+
+```sh
+cd tests && make test_drawing && cd ..
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy tests/test_drawing
+```
