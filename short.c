@@ -322,6 +322,7 @@ void    sendThreshold(short unsigned int v)
 {
   struct threshold_cpacket p;
 
+  bzero(&p, sizeof(p));
   p.type = CP_S_THRS;
   p.thresh = v;
   sendServerPacket((struct player_spacket *) &p);
