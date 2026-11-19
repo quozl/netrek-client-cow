@@ -3648,6 +3648,7 @@ void W_ProbeLatency(W_Window w) {
 
   gettimeofday(&tv, NULL);
   unsigned long now = tv.tv_sec * 1000000L + tv.tv_usec;
+  memset(&event, 0, sizeof(event));
   event.xclient.type = ClientMessage;
   event.xclient.message_type = 0;
   event.xclient.format = 32;
