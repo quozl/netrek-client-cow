@@ -636,6 +636,9 @@ void checkForce(void)
   struct speed_cpacket speedReq;
   struct tractor_cpacket tractorReq;
 
+  bzero(&speedReq, sizeof(speedReq));
+  bzero(&tractorReq, sizeof(tractorReq));
+
   FCHECK_VAL(me->p_speed, fSpeed, CP_SPEED);	 /* almost always repeats */
 
 #ifdef nodef					 /* not needed */
